@@ -8,13 +8,13 @@
   <title>FitSphere — Smart Gym OS by Badoza</title>
   <link rel="manifest" href="./manifest.json" />
 
-  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
-  <link rel="stylesheet" href="[https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css](https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css)" />
-  <script src="[https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js](https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js)"></script>
-  <script crossorigin src="[https://unpkg.com/react@18/umd/react.production.min.js](https://unpkg.com/react@18/umd/react.production.min.js)"></script>
-  <script crossorigin src="[https://unpkg.com/react-dom@18/umd/react-dom.production.min.js](https://unpkg.com/react-dom@18/umd/react-dom.production.min.js)"></script>
-  <script src="[https://unpkg.com/@babel/standalone/babel.min.js](https://unpkg.com/@babel/standalone/babel.min.js)"></script>
-  <script src="[https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js](https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js)" defer></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 
   <style>
     html { font-size: 16px; -webkit-text-size-adjust: 100%; }
@@ -40,8 +40,10 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    // PASTE YOUR VERIFIED APPS SCRIPT /exec WEB APP URL BELOW:
-    const DEFAULT_SCRIPT_URL = "";
+    // =========================================================================
+    // PASTE YOUR GOOGLE APPS SCRIPT /exec WEB APP URL BELOW
+    // =========================================================================
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOQdhWk6UlhVWdeE3B6EVrEjs12CrRn-H_P8R_GtEhwwOKXU7ZXWkumv6VA8dr2kxYZA/exec";
 
     const WORKOUT_SPLITS = {
       "Chest": { next: "Back", color: "bg-orange-500", icon: "fa-dumbbell", exercises: ["Flat Barbell Bench Press 4x10", "Incline Dumbbell Press 3x12", "Cable Chest Flyes 3x15", "Push-Ups / Dips 3xMax"] },
@@ -178,8 +180,8 @@
       try {
         const opts = {
           body,
-          icon: "[https://cdn-icons-png.flaticon.com/512/2964/2964514.png](https://cdn-icons-png.flaticon.com/512/2964/2964514.png)",
-          badge: "[https://cdn-icons-png.flaticon.com/512/2964/2964514.png](https://cdn-icons-png.flaticon.com/512/2964/2964514.png)",
+          icon: "https://cdn-icons-png.flaticon.com/512/2964/2964514.png",
+          badge: "https://cdn-icons-png.flaticon.com/512/2964/2964514.png",
           vibrate: [250, 100, 250],
           tag: "fitsphere-alert",
           renotify: true,
@@ -220,15 +222,17 @@
       reader.onerror = reject; reader.readAsDataURL(file);
     });
 
-    // CREATIVE BRAND ATTRIBUTION: DEVELOPED BY BADOZA ([https://badoza.store](https://badoza.store))
+    // =========================================================================
+    // CREATIVE BRAND ATTRIBUTION: DEVELOPED BY BADOZA (https://badoza.store)
+    // =========================================================================
     function BadozaBadge({ dark = false }) {
       return (
         <div className={`text-center py-3 ${dark ? "text-slate-400" : "text-slate-500"}`}>
           <a
-            href="[https://badoza.store](https://badoza.store)"
+            href="https://badoza.store"
             target="_blank"
             rel="noopener noreferrer"
-            className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition border ${
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold transition border ${
               dark
                 ? "bg-slate-800/80 border-slate-700 text-slate-300 hover:border-indigo-400 hover:text-white"
                 : "bg-white border-slate-200 text-slate-600 hover:border-indigo-400 hover:text-indigo-700 shadow-sm"
@@ -301,8 +305,8 @@
       const handleTestUrl = async () => {
         const clean = tempUrl.trim();
         if (!clean) return setTestStatus({ ok: false, text: "URL is empty — running in Local Mode." });
-        if (!clean.includes("[script.google.com/macros/s/](https://script.google.com/macros/s/)") || !clean.endsWith("/exec")) {
-          return setTestStatus({ ok: false, text: "URL must start with [https://script.google.com/macros/s/](https://script.google.com/macros/s/) and end with /exec" });
+        if (!clean.includes("script.google.com/macros/s/") || !clean.endsWith("/exec")) {
+          return setTestStatus({ ok: false, text: "URL must start with https://script.google.com/macros/s/ and end with /exec" });
         }
         setTestStatus({ ok: null, text: "Testing connection..." });
         try {
@@ -395,7 +399,7 @@
             {showConnectBox && (
               <div className="mb-5 p-4 bg-slate-800 border border-indigo-500/40 rounded-2xl space-y-3 fade-in">
                 <label className="text-xs font-bold text-indigo-300 block">Apps Script Web App URL (ends in /exec)</label>
-                <input type="url" value={tempUrl} onChange={(e) => setTempUrl(e.target.value)} placeholder="[https://script.google.com/macros/s/.../exec](https://script.google.com/macros/s/.../exec)" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white outline-none" />
+                <input type="url" value={tempUrl} onChange={(e) => setTempUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white outline-none" />
                 {testStatus && (
                   <p className={`text-xs font-semibold p-2.5 rounded-xl ${testStatus.ok === true ? "bg-emerald-500/20 text-emerald-300" : testStatus.ok === false ? "bg-rose-500/20 text-rose-300" : "bg-slate-700 text-slate-300"}`}>
                     {testStatus.text}
@@ -533,7 +537,10 @@
           await triggerDeviceNotification(`${db.settings.gymName} Alerts Active`, `You will now receive banner alerts from Coach ${coachName}.`);
           if (window.OneSignalDeferred && db.settings.oneSignalAppId) {
             window.OneSignalDeferred.push(async (OneSignal) => {
-              try { await OneSignal.Notifications.requestPermission(); } catch {}
+              try {
+                await OneSignal.Notifications.requestPermission();
+                await OneSignal.User.PushSubscription.optIn();
+              } catch {}
             });
           }
         } else {
@@ -596,7 +603,7 @@
         const apiKey = (db.settings.geminiApiKey || "").trim();
         try {
           if (!apiKey) throw new Error("NO_KEY");
-          const resp = await fetch(`[https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$](https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$){apiKey}`, {
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts: [{ text: userText }] }],
@@ -842,7 +849,7 @@
                   <h2 className="text-3xl font-extrabold mb-1">{member.name}</h2>
                   <p className="text-sm text-slate-400 mb-6">{member.hasPT ? "Gym + Personal Training" : "Gym Membership"}</p>
                   <div className="bg-white p-5 rounded-3xl shadow-2xl">
-                    <img src={`[https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=$](https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=$){encodeURIComponent(JSON.stringify({ id: member.id, name: member.name, status: billing.paymentBadge, pt: member.hasPT }))}`} alt="QR" className="w-56 h-56" />
+                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(JSON.stringify({ id: member.id, name: member.name, status: billing.paymentBadge, pt: member.hasPT }))}`} alt="QR" className="w-56 h-56" />
                   </div>
                   <div className="mt-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 w-full max-w-xs flex justify-between text-base">
                     <div><p className="text-xs text-slate-400">Status</p><p className="font-extrabold text-emerald-400">{billing.paymentBadge}</p></div>
@@ -901,7 +908,7 @@
                     <p className="text-sm text-indigo-700 font-bold">{formatMonthLabel(billing.nextUnpaidYM)} • {billing.nextBreakdown.hasPT ? "Gym + PT" : "Gym Only"}</p>
                     <p className="text-4xl font-extrabold text-slate-900">₹{billing.nextFee.toLocaleString("en-IN")}</p>
                     <div className="bg-white p-3 rounded-2xl inline-block border border-slate-200">
-                      <img src={db.settings.paymentQrImage ? db.settings.paymentQrImage : `[https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=$](https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=$){encodeURIComponent(upiDeepLink)}`} alt="Scan to Pay" className="w-48 h-48 object-contain mx-auto" />
+                      <img src={db.settings.paymentQrImage ? db.settings.paymentQrImage : `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiDeepLink)}`} alt="Scan to Pay" className="w-48 h-48 object-contain mx-auto" />
                     </div>
                     <p className="text-sm text-slate-700">UPI: <strong>{db.settings.upiId || "fitgym@upi"}</strong></p>
                     <a href={upiDeepLink} className="block w-full bg-indigo-600 text-white py-3.5 rounded-2xl text-base font-bold">Open GPay / PhonePe</a>
@@ -1007,7 +1014,7 @@
 
       const shareCoachUnavailableToWhatsAppGroup = () => {
         const text = `⚠️ *${db.settings.gymName} Update (${unavailDate})*\nCoach ${coachName} will NOT be available in the gym on ${unavailDate}.\n${unavailMsg}`;
-        window.open(`[https://wa.me/?text=$](https://wa.me/?text=$){encodeURIComponent(text)}`, "_blank");
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
       };
 
       const handleAddClass = async (e) => {
@@ -1098,7 +1105,7 @@
           if (res.ok) return notify(res.message, "success");
         }
         const cleanPhone = member.phone.replace(/\D/g, "");
-        window.open(`[https://wa.me/$](https://wa.me/$){cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+        window.open(`https://wa.me/${cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
       };
 
       const handleQrUpload = async (e) => {
@@ -1160,7 +1167,7 @@
           setBusy(false);
           if (res.ok) return notify("Sent to Admin WhatsApp!", "success");
         }
-        window.open(`[https://wa.me/$](https://wa.me/$){(db.settings.adminWhatsapp || "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank");
+        window.open(`https://wa.me/${(db.settings.adminWhatsapp || "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank");
       };
 
       const navItems = [
@@ -1504,7 +1511,7 @@
                       {settingsForm.paymentQrImage && <button type="button" onClick={() => setSettingsForm({ ...settingsForm, paymentQrImage: "" })} className="text-sm font-bold text-rose-600 underline">Remove Uploaded QR</button>}
                     </div>
                     <div className="bg-slate-50 border rounded-2xl p-4 text-center">
-                      <img src={settingsForm.paymentQrImage ? settingsForm.paymentQrImage : `[https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$](https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=$){encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`} alt="QR" className="w-40 h-40 object-contain mx-auto bg-white p-2 rounded-xl border" />
+                      <img src={settingsForm.paymentQrImage ? settingsForm.paymentQrImage : `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`} alt="QR" className="w-40 h-40 object-contain mx-auto bg-white p-2 rounded-xl border" />
                     </div>
                   </div>
                 </div>
@@ -1512,11 +1519,11 @@
                 <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
                   <div>
                     <h2 className="text-lg font-extrabold"><i className="fas fa-bell text-indigo-600 mr-2"></i>APK Lock-Screen Push Banners (Free OneSignal)</h2>
-                    <p className="text-xs text-slate-500 mt-1">Add free OneSignal credentials so Android APK users get heads-up banner alerts even when the app is closed.</p>
+                    <p className="text-xs text-slate-500 mt-1">Paste your OneSignal App ID and App API Key (`os_v2_app_...`) from OneSignal → API keys and IDs.</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div><label className="text-xs font-bold block mb-1">OneSignal App ID</label><input type="text" value={settingsForm.oneSignalAppId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, oneSignalAppId: e.target.value })} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">OneSignal REST API Key</label><input type="password" value={settingsForm.oneSignalApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, oneSignalApiKey: e.target.value })} placeholder="os_v2_app_..." className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">OneSignal App API Key</label><input type="password" value={settingsForm.oneSignalApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, oneSignalApiKey: e.target.value })} placeholder="os_v2_app_..." className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                   </div>
                 </div>
 
@@ -1532,7 +1539,7 @@
                   </div>
                   {String(settingsForm.enableWaBridge).toLowerCase() === "true" && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 fade-in">
-                      <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Bridge URL (/send)</label><input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="[https://your-bridge.onrender.com/send](https://your-bridge.onrender.com/send)" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                      <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Bridge URL (/send)</label><input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="https://your-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                       <div><label className="text-xs font-bold block mb-1">Bridge Secret Key</label><input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                       <div className="flex items-end"><button type="button" disabled={busy} onClick={handleTestBridge} className="w-full bg-green-600 text-white py-3 rounded-xl text-sm font-bold">Test Bridge</button></div>
                     </div>
@@ -1678,7 +1685,9 @@
         window.__oneSignalBooted = true;
         window.OneSignalDeferred = window.OneSignalDeferred || [];
         window.OneSignalDeferred.push(async (OneSignal) => {
-          try { await OneSignal.init({ appId: osAppId, allowLocalhostAsSecureOrigin: true }); } catch {}
+          try {
+            await OneSignal.init({ appId: osAppId, allowLocalhostAsSecureOrigin: true });
+          } catch {}
         });
       }, [db.settings?.oneSignalAppId]);
 
