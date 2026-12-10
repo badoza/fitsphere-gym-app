@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>FitSphere — Smart Gym & Management OS</title>
+  <link rel="manifest" href="./manifest.json" />
 
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
@@ -22,57 +25,35 @@
 <body class="bg-slate-100 text-slate-900 antialiased">
   <div id="root"></div>
 
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
     // =========================================================================
-    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    // PASTE YOUR GOOGLE APPS SCRIPT /exec WEB APP URL BELOW
     // =========================================================================
     const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOQdhWk6UlhVWdeE3B6EVrEjs12CrRn-H_P8R_GtEhwwOKXU7ZXWkumv6VA8dr2kxYZA/exec";
 
-    // =========================================================================
-    // WORKOUT SPLITS & SMART NEXT-DAY ROTATION
-    // =========================================================================
     const WORKOUT_SPLITS = {
-      "Chest": {
-        next: "Back", color: "bg-orange-500", icon: "fa-dumbbell",
-        exercises: ["Flat Barbell Bench Press 4x10", "Incline Dumbbell Press 3x12", "Cable Chest Flyes 3x15", "Push-Ups / Dips 3xMax"]
-      },
-      "Back": {
-        next: "Legs", color: "bg-indigo-600", icon: "fa-person-running",
-        exercises: ["Lat Pulldown / Pull-Ups 4x10", "Bent-Over Barbell Row 4x10", "Seated Cable Row 3x12", "Face Pulls 3x15"]
-      },
-      "Legs": {
-        next: "Shoulders", color: "bg-purple-600", icon: "fa-fire",
-        exercises: ["Barbell Back Squats 4x10", "Romanian Deadlifts 3x10", "Leg Press 3x12", "Calf Raises & Lunges 3x15"]
-      },
-      "Shoulders": {
-        next: "Arms & Core", color: "bg-teal-600", icon: "fa-bolt",
-        exercises: ["Overhead Dumbbell Press 4x10", "Lateral Raises 4x15", "Rear Delt Flyes 3x15", "Dumbbell Shrugs 3x12"]
-      },
-      "Arms & Core": {
-        next: "Cardio & Mobility", color: "bg-rose-600", icon: "fa-hand-fist",
-        exercises: ["Barbell Bicep Curls 3x12", "Hammer Curls 3x12", "Tricep Rope Pushdowns 3x15", "Hanging Leg Raises & Plank 3 sets"]
-      },
-      "Cardio & Mobility": {
-        next: "Chest", color: "bg-emerald-600", icon: "fa-heart-pulse",
-        exercises: ["20 min Incline Walk / Cycling", "10 min Rowing or Jump Rope", "10 min Full-Body Mobility"]
-      },
-      "Full Body": {
-        next: "Rest & Recovery", color: "bg-cyan-600", icon: "fa-bolt-lightning",
-        exercises: ["Squats 3x10", "Bench Press 3x10", "Lat Pulldown 3x12", "Plank 3x60s"]
-      },
-      "Rest & Recovery": {
-        next: "Chest", color: "bg-slate-600", icon: "fa-bed",
-        exercises: ["Light 20-min outdoor walk", "3-4L water & protein target", "8 hours quality sleep"]
-      }
+      "Chest": { next: "Back", color: "bg-orange-500", icon: "fa-dumbbell", exercises: ["Flat Barbell Bench Press 4x10", "Incline Dumbbell Press 3x12", "Cable Chest Flyes 3x15", "Push-Ups / Dips 3xMax"] },
+      "Back": { next: "Legs", color: "bg-indigo-600", icon: "fa-person-running", exercises: ["Lat Pulldown / Pull-Ups 4x10", "Bent-Over Barbell Row 4x10", "Seated Cable Row 3x12", "Face Pulls 3x15"] },
+      "Legs": { next: "Shoulders", color: "bg-purple-600", icon: "fa-fire", exercises: ["Barbell Back Squats 4x10", "Romanian Deadlifts 3x10", "Leg Press 3x12", "Calf Raises & Lunges 3x15"] },
+      "Shoulders": { next: "Arms & Core", color: "bg-teal-600", icon: "fa-bolt", exercises: ["Overhead Dumbbell Press 4x10", "Lateral Raises 4x15", "Rear Delt Flyes 3x15", "Dumbbell Shrugs 3x12"] },
+      "Arms & Core": { next: "Cardio & Mobility", color: "bg-rose-600", icon: "fa-hand-fist", exercises: ["Barbell Bicep Curls 3x12", "Hammer Curls 3x12", "Tricep Rope Pushdowns 3x15", "Hanging Leg Raises & Plank 3 sets"] },
+      "Cardio & Mobility": { next: "Chest", color: "bg-emerald-600", icon: "fa-heart-pulse", exercises: ["20 min Incline Walk / Cycling", "10 min Rowing or Jump Rope", "10 min Full-Body Mobility"] },
+      "Full Body": { next: "Rest & Recovery", color: "bg-cyan-600", icon: "fa-bolt-lightning", exercises: ["Squats 3x10", "Bench Press 3x10", "Lat Pulldown 3x12", "Plank 3x60s"] },
+      "Rest & Recovery": { next: "Chest", color: "bg-slate-600", icon: "fa-bed", exercises: ["Light 20-min outdoor walk", "3-4L water & protein target", "8 hours quality sleep"] }
     };
     const MUSCLE_OPTIONS = Object.keys(WORKOUT_SPLITS);
     const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-    // =========================================================================
-    // BILLING, PT & DATE HELPERS
-    // =========================================================================
     const todayISO = () => {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -132,10 +113,7 @@
       const paidMonths = Array.isArray(member.paidMonths) ? member.paidMonths : [];
 
       const allToCurrent = getMonthRange(joinYM, curYM);
-      const skippedMonths = allToCurrent.filter(ym => {
-        if (paidMonths.includes(ym)) return false;
-        return getDueDateForMonth(member.joinDate, ym) < todayMidnight;
-      });
+      const skippedMonths = allToCurrent.filter(ym => !paidMonths.includes(ym) && getDueDateForMonth(member.joinDate, ym) < todayMidnight);
 
       let nextUnpaidYM = curYM;
       const curDue = getDueDateForMonth(member.joinDate, curYM);
@@ -159,8 +137,7 @@
       return {
         joinYM, curYM, paidMonths, skippedMonths,
         nextUnpaidYM, nextDueDate, nextDueStr: formatDDMMYYYY(nextDueDate),
-        daysUntilDue, isCurrentCyclePaid,
-        nextFee: nextBreakdown.total, nextBreakdown,
+        daysUntilDue, isCurrentCyclePaid, nextFee: nextBreakdown.total, nextBreakdown,
         totalPaid, paymentBadge
       };
     };
@@ -168,39 +145,36 @@
     const computeWorkoutRecommendation = (member) => {
       const todayIdx = new Date().getDay();
       const tomorrowIdx = (todayIdx + 1) % 7;
-      const todayDay = WEEKDAYS[todayIdx];
-      const tomorrowDay = WEEKDAYS[tomorrowIdx];
-
-      if (member.weeklySchedule && member.weeklySchedule[todayDay]) {
+      if (member.weeklySchedule && member.weeklySchedule[WEEKDAYS[todayIdx]]) {
         return {
           mode: "Custom Weekly Schedule",
-          todayMuscle: member.weeklySchedule[todayDay],
-          tomorrowMuscle: member.weeklySchedule[tomorrowDay] || "Rest & Recovery"
+          todayMuscle: member.weeklySchedule[WEEKDAYS[todayIdx]],
+          tomorrowMuscle: member.weeklySchedule[WEEKDAYS[tomorrowIdx]] || "Rest & Recovery"
         };
       }
-
       const today = todayISO();
       if (member.lastWorkoutMuscle && WORKOUT_SPLITS[member.lastWorkoutMuscle]) {
         if (member.lastWorkoutDate === today) {
-          return {
-            mode: "Auto-Suggest (Logged Today)",
-            todayMuscle: member.lastWorkoutMuscle,
-            doneToday: true,
-            tomorrowMuscle: WORKOUT_SPLITS[member.lastWorkoutMuscle].next
-          };
+          return { mode: "Auto-Suggest (Logged Today)", todayMuscle: member.lastWorkoutMuscle, doneToday: true, tomorrowMuscle: WORKOUT_SPLITS[member.lastWorkoutMuscle].next };
         }
         const todayTarget = WORKOUT_SPLITS[member.lastWorkoutMuscle].next;
-        return {
-          mode: "Smart Auto-Suggest",
-          todayMuscle: todayTarget,
-          doneToday: false,
-          tomorrowMuscle: WORKOUT_SPLITS[todayTarget].next
-        };
+        return { mode: "Smart Auto-Suggest", todayMuscle: todayTarget, doneToday: false, tomorrowMuscle: WORKOUT_SPLITS[todayTarget].next };
       }
       return { mode: "Smart Auto-Suggest", todayMuscle: "Chest", doneToday: false, tomorrowMuscle: "Back" };
     };
 
-    // Compress uploaded QR image cleanly so it always fits inside a Google Sheets cell (<30KB)
+    const triggerDeviceNotification = async (title, body) => {
+      if (!("Notification" in window) || Notification.permission !== "granted") return;
+      try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        if (reg && reg.showNotification) {
+          reg.showNotification(title, { body, vibrate: [200, 100, 200] });
+        } else {
+          new Notification(title, { body });
+        }
+      } catch {}
+    };
+
     const compressQrImage = (file) => new Promise((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = (ev) => {
@@ -210,42 +184,27 @@
           let w = img.width, h = img.height;
           if (w > maxDim || h > maxDim) {
             const ratio = Math.min(maxDim / w, maxDim / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
+            w = Math.round(w * ratio); h = Math.round(h * ratio);
           }
           const canvas = document.createElement("canvas");
           canvas.width = w; canvas.height = h;
           const ctx = canvas.getContext("2d");
-          ctx.fillStyle = "#ffffff";
-          ctx.fillRect(0, 0, w, h);
+          ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, w, h);
           ctx.drawImage(img, 0, 0, w, h);
           resolve(canvas.toDataURL("image/jpeg", 0.78));
         };
-        img.onerror = reject;
-        img.src = ev.target.result;
+        img.onerror = reject; img.src = ev.target.result;
       };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
+      reader.onerror = reject; reader.readAsDataURL(file);
     });
 
-    // =========================================================================
-    // INITIAL LOCAL FALLBACK DATA (Before Sheet URL is linked)
-    // =========================================================================
     const LOCAL_SEED_DB = {
       settings: {
-        gymName: "FitSphere Gym",
-        firstMonthFee: "2000",
-        monthlyFee: "1000",
-        ptMonthlyFee: "3000",
-        reminderDaysPrior: "3",
-        adminEmail: "dodge.kunal@gmail.com",
-        adminWhatsapp: "919876543210",
-        upiId: "fitgym@upi",
-        paymentQrImage: "",
-        enableWaBridge: "false",
-        waBridgeUrl: "",
-        waBridgeSecret: "FitSphereSecret2026",
-        geminiApiKey: ""
+        gymName: "FitSphere Gym", firstMonthFee: "2000", monthlyFee: "1000", ptMonthlyFee: "3000",
+        reminderDaysPrior: "3", adminEmail: "dodge.kunal@gmail.com", adminWhatsapp: "919876543210",
+        upiId: "fitgym@upi", paymentQrImage: "", enableWaBridge: "false", waBridgeUrl: "",
+        waBridgeSecret: "FitSphereSecret2026", geminiApiKey: "",
+        coachAvailable: "true", coachUnavailableDate: "", coachAlertMessage: "", coachAlertUpdatedAt: ""
       },
       members: [
         {
@@ -264,7 +223,7 @@
       ],
       payments: [],
       workoutLogs: [
-        { logId: "LOG-1", memberId: "MEM-1001", date: "2026-12-09", muscleGroup: "Chest", notes: "Flat Bench 60kg 4x10, Incline DB 20kg 3x12, Cable Fly 3x15", loggedBy: "Coach Kunal" }
+        { logId: "LOG-1", memberId: "MEM-1001", date: "2026-12-09", muscleGroup: "Chest", notes: "Flat Bench 60kg 4x10, Incline DB 20kg 3x12", loggedBy: "Coach Kunal" }
       ],
       classes: [
         { id: "CLS-1", name: "HIIT Burn", time: "06:00 AM", duration: "50 Min", instructor: "Rahul M.", type: "Cardio", totalSpots: 30, bookedMemberIds: ["MEM-1001"], color: "bg-orange-500" },
@@ -274,7 +233,7 @@
     };
 
     // =========================================================================
-    // COMPONENT 1: AUTH SCREEN
+    // COMPONENT 1: AUTH SCREEN (WITH BUILT-IN URL TESTER & RESET)
     // =========================================================================
     function AuthScreen({ scriptUrl, onSetScriptUrl, onLoginSuccess, apiCall, notify }) {
       const [mode, setMode] = useState("client-login");
@@ -289,6 +248,24 @@
       const [otpCode, setOtpCode] = useState("");
       const [showConnectBox, setShowConnectBox] = useState(false);
       const [tempUrl, setTempUrl] = useState(scriptUrl);
+      const [testStatus, setTestStatus] = useState(null);
+
+      const handleTestUrl = async () => {
+        const clean = tempUrl.trim();
+        if (!clean) return setTestStatus({ ok: false, text: "URL is empty — app will run in Local Mode." });
+        if (!clean.includes("script.google.com/macros/s/") || !clean.endsWith("/exec")) {
+          return setTestStatus({ ok: false, text: "Invalid format: URL must start with https://script.google.com/macros/s/ and end with /exec" });
+        }
+        setTestStatus({ ok: null, text: "Testing connection..." });
+        try {
+          const r = await fetch(`${clean}?action=ping`, { redirect: "follow" });
+          const j = await r.json();
+          if (j.ok) setTestStatus({ ok: true, text: "✅ Connected to FitSphere Backend!" });
+          else setTestStatus({ ok: false, text: "Script replied with error: " + (j.error || "Unknown") });
+        } catch {
+          setTestStatus({ ok: false, text: "❌ Blocked by Google. Redeploy Web App with 'Who has access: Anyone' & run setupDatabase()." });
+        }
+      };
 
       const handleAdminSubmit = async (e) => {
         e.preventDefault(); setLoading(true);
@@ -316,14 +293,14 @@
         });
         setLoading(false);
         if (res.ok) {
-          notify("Registered & synced to Google Sheets!", "success");
+          notify("Registered & synced!", "success");
           onLoginSuccess("member", res.member, res.data);
         } else notify(res.error || "Registration failed", "error");
       };
 
       const handleRequestOtp = async (e) => {
         e.preventDefault();
-        if (!scriptUrl) return notify("Link your Google Apps Script URL first to send real Email OTPs.", "error");
+        if (!scriptUrl) return notify("Connect your Google Sheet /exec URL first to send live OTPs.", "error");
         setLoading(true);
         const res = await apiCall("sendOtp", { email });
         setLoading(false);
@@ -338,7 +315,7 @@
         if (res.ok) {
           if (res.role === "admin") onLoginSuccess("admin", res.admin, res.data);
           else if (res.exists) onLoginSuccess("member", res.member, res.data);
-          else { notify("Email verified! Complete registration.", "success"); setMode("client-register"); }
+          else { notify("Verified! Complete registration.", "success"); setMode("client-register"); }
         } else notify(res.error || "Invalid OTP", "error");
       };
 
@@ -358,7 +335,7 @@
                   <p className="text-xs text-slate-400">
                     {scriptUrl
                       ? <span className="text-emerald-400"><i className="fas fa-circle text-[8px] mr-1"></i>Google Sheet Live</span>
-                      : <span className="text-amber-400"><i className="fas fa-circle text-[8px] mr-1"></i>Local Mode (Set URL)</span>}
+                      : <span className="text-amber-400"><i className="fas fa-circle text-[8px] mr-1"></i>Local Mode (No Sheet URL)</span>}
                   </p>
                 </div>
               </div>
@@ -368,19 +345,25 @@
             </div>
 
             {showConnectBox && (
-              <div className="mb-5 p-4 bg-slate-800 border border-indigo-500/40 rounded-2xl space-y-2 fade-in">
-                <label className="text-xs font-semibold text-indigo-300 block">Google Apps Script Web App URL</label>
+              <div className="mb-5 p-4 bg-slate-800 border border-indigo-500/40 rounded-2xl space-y-2.5 fade-in">
+                <label className="text-xs font-semibold text-indigo-300 block">Google Apps Script Web App URL (must end in /exec)</label>
                 <input type="url" value={tempUrl} onChange={(e) => setTempUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+                {testStatus && (
+                  <p className={`text-[11px] font-semibold p-2 rounded-lg ${testStatus.ok === true ? "bg-emerald-500/20 text-emerald-300" : testStatus.ok === false ? "bg-rose-500/20 text-rose-300" : "bg-slate-700 text-slate-300"}`}>
+                    {testStatus.text}
+                  </p>
+                )}
                 <div className="flex gap-2">
-                  <button onClick={() => { onSetScriptUrl(tempUrl.trim()); setShowConnectBox(false); notify("Sheet URL saved!", "success"); }} className="flex-1 bg-indigo-600 py-1.5 rounded-lg text-xs font-bold">Save & Sync</button>
-                  <button onClick={() => setShowConnectBox(false)} className="px-3 py-1.5 bg-slate-700 rounded-lg text-xs">Close</button>
+                  <button type="button" onClick={handleTestUrl} className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 rounded-lg text-xs font-bold">Test</button>
+                  <button type="button" onClick={() => { onSetScriptUrl(tempUrl.trim()); setShowConnectBox(false); notify(tempUrl.trim() ? "Sheet URL saved!" : "Switched to Local Mode.", "success"); }} className="flex-1 bg-indigo-600 hover:bg-indigo-500 py-1.5 rounded-lg text-xs font-bold">Save & Sync</button>
+                  <button type="button" onClick={() => { setTempUrl(""); onSetScriptUrl(""); setTestStatus(null); notify("Cleared cached Sheet URL (Local Mode).", "info"); }} className="px-3 py-1.5 bg-slate-700 hover:bg-rose-600 rounded-lg text-xs font-bold">Clear</button>
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-3 gap-1 bg-slate-800 p-1 rounded-xl mb-6 text-xs font-semibold">
               <button onClick={() => setMode("client-login")} className={`py-2 rounded-lg transition ${mode === "client-login" || mode === "client-register" ? "bg-indigo-600 text-white" : "text-slate-400"}`}>Member</button>
-              <button onClick={() => { setMode("otp"); setOtpStep("email"); }} className={`py-2 rounded-lg transition ${mode === "otp" ? "bg-indigo-600 text-white" : "text-slate-400"}`}>Email OTP</button>
+              <button onClick={() => { setMode("otp"); setOtpStep("email"); }} className={`py-2 rounded-lg transition ${mode === "otp" ? "bg-indigo-600 text-white" : "text-slate-400"}`}>Free OTP</button>
               <button onClick={() => setMode("admin-login")} className={`py-2 rounded-lg transition ${mode === "admin-login" ? "bg-emerald-600 text-white" : "text-slate-400"}`}>Admin / Coach</button>
             </div>
 
@@ -412,17 +395,17 @@
               otpStep === "email" ? (
                 <form onSubmit={handleRequestOtp} className="space-y-4 fade-in">
                   <div className="p-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl text-xs text-indigo-200">
-                    Works for members & admin (<strong>dodge.kunal@gmail.com</strong>). Sends a live 6-digit OTP via Gmail.
+                    Enter your <strong>Email</strong> for free Gmail OTP (works for members & <strong>dodge.kunal@gmail.com</strong>), or your <strong>10-digit Phone</strong> if your WhatsApp Bridge is ON.
                   </div>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500" />
-                  <button disabled={loading} className="w-full bg-indigo-600 py-3.5 rounded-xl font-bold text-sm">{loading ? "Sending..." : "Send Email OTP"}</button>
+                  <input type="text" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email or WhatsApp number" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500" />
+                  <button disabled={loading} className="w-full bg-indigo-600 py-3.5 rounded-xl font-bold text-sm">{loading ? "Sending..." : "Send 6-Digit OTP"}</button>
                 </form>
               ) : (
                 <form onSubmit={handleVerifyOtp} className="space-y-4 fade-in">
                   <p className="text-xs text-center text-slate-300">Enter 6-digit code sent to <strong>{email}</strong></p>
                   <input type="text" maxLength="6" required value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="000000" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-center text-2xl font-bold tracking-[0.5em]" />
                   <button disabled={loading} className="w-full bg-indigo-600 py-3.5 rounded-xl font-bold text-sm">{loading ? "Verifying..." : "Verify & Sign In"}</button>
-                  <button type="button" onClick={() => setOtpStep("email")} className="w-full text-xs text-slate-400">Change Email</button>
+                  <button type="button" onClick={() => setOtpStep("email")} className="w-full text-xs text-slate-400">Change Email / Phone</button>
                 </form>
               )
             )}
@@ -443,7 +426,7 @@
     }
 
     // =========================================================================
-    // COMPONENT 2: CLIENT MOBILE APP (WITH WORKOUT LOGBOOK & QR PAYMENT)
+    // COMPONENT 2: CLIENT PORTAL (WITH COACH UNAVAILABLE ALERT & NOTIFICATION)
     // =========================================================================
     function ClientPortal({ member, db, apiCall, onSyncData, onLogout, notify }) {
       const [activeTab, setActiveTab] = useState("home");
@@ -451,16 +434,15 @@
       const [showScheduleModal, setShowScheduleModal] = useState(false);
       const [utrInput, setUtrInput] = useState("");
       const [submitting, setSubmitting] = useState(false);
+      const [notifPerm, setNotifPerm] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
 
-      // Workout Logbook State
       const workoutRec = useMemo(() => computeWorkoutRecommendation(member), [member]);
       const [logMuscle, setLogMuscle] = useState(workoutRec.todayMuscle || "Chest");
       const [logDetails, setLogDetails] = useState("");
       const [historyFilter, setHistoryFilter] = useState("All");
 
-      // AI Chat
       const [chatMessages, setChatMessages] = useState([
-        { role: "ai", text: `Namaste ${member.name.split(" ")[0]}! I'm your AI Coach. Ask me about Indian high-protein diets, exercise form, or recovery.` }
+        { role: "ai", text: `Namaste ${member.name.split(" ")[0]}! Ask me about Indian high-protein diets, exercise form, or recovery.` }
       ]);
       const [chatInput, setChatInput] = useState("");
       const [aiTyping, setAiTyping] = useState(false);
@@ -474,72 +456,70 @@
       const billing = useMemo(() => computeMemberBilling(member, db.settings), [member, db.settings]);
       const todaySplit = WORKOUT_SPLITS[workoutRec.todayMuscle] || WORKOUT_SPLITS["Chest"];
       const tomorrowSplit = WORKOUT_SPLITS[workoutRec.tomorrowMuscle] || WORKOUT_SPLITS["Back"];
+      const coachUnavailable = String(db.settings.coachAvailable).toLowerCase() === "false";
 
-      const myLogs = useMemo(() =>
-        (db.workoutLogs || []).filter(l => String(l.memberId) === String(member.id)),
-        [db.workoutLogs, member.id]
-      );
+      // Fire native mobile/browser notification when a new Coach Unavailable alert arrives
+      useEffect(() => {
+        if (coachUnavailable && db.settings.coachAlertUpdatedAt) {
+          const lastSeen = localStorage.getItem("fitsphere_last_coach_alert");
+          if (lastSeen !== db.settings.coachAlertUpdatedAt) {
+            localStorage.setItem("fitsphere_last_coach_alert", db.settings.coachAlertUpdatedAt);
+            triggerDeviceNotification(
+              `${db.settings.gymName}: Coach Unavailable`,
+              `Coach won't be in the gym on ${db.settings.coachUnavailableDate || "today"}. ${db.settings.coachAlertMessage || ""}`
+            );
+          }
+        }
+      }, [coachUnavailable, db.settings.coachAlertUpdatedAt]);
 
-      const lastSameMuscleLog = useMemo(() =>
-        myLogs.find(l => l.muscleGroup === workoutRec.todayMuscle && l.date !== todayISO()),
-        [myLogs, workoutRec.todayMuscle]
-      );
+      const requestNotifications = async () => {
+        if (!("Notification" in window)) return notify("Notifications not supported in this browser.", "error");
+        const p = await Notification.requestPermission();
+        setNotifPerm(p);
+        if (p === "granted") {
+          notify("Mobile alerts enabled!", "success");
+          triggerDeviceNotification(db.settings.gymName, "Gym alerts & coach updates are now active on your phone.");
+        }
+      };
+
+      const myLogs = useMemo(() => (db.workoutLogs || []).filter(l => String(l.memberId) === String(member.id)), [db.workoutLogs, member.id]);
+      const lastSameMuscleLog = useMemo(() => myLogs.find(l => l.muscleGroup === workoutRec.todayMuscle && l.date !== todayISO()), [myLogs, workoutRec.todayMuscle]);
 
       const handleSubmitWorkoutLog = async (e) => {
-        e.preventDefault();
-        setSubmitting(true);
+        e.preventDefault(); setSubmitting(true);
         const res = await apiCall("logWorkout", {
-          memberId: member.id,
-          muscleGroup: logMuscle,
+          memberId: member.id, muscleGroup: logMuscle,
           notes: logDetails.trim() || WORKOUT_SPLITS[logMuscle].exercises.join(", "),
           loggedBy: member.name
         });
         setSubmitting(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          setLogDetails("");
-          notify(`Workout logged! Tomorrow's target: ${WORKOUT_SPLITS[logMuscle].next}.`, "success");
-        }
+        if (res.ok) { onSyncData(res.data); setLogDetails(""); notify(`Saved ${logMuscle}! Next target: ${WORKOUT_SPLITS[logMuscle].next}.`, "success"); }
       };
 
       const handleSaveSchedule = async (useCustom) => {
         setSubmitting(true);
         const res = await apiCall("saveWeeklySchedule", { memberId: member.id, schedule: useCustom ? schedDraft : null });
         setSubmitting(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          setShowScheduleModal(false);
-          notify(useCustom ? "Weekly schedule saved!" : "Auto-Suggest enabled!", "success");
-        }
+        if (res.ok) { onSyncData(res.data); setShowScheduleModal(false); notify(useCustom ? "Weekly schedule saved!" : "Auto-Suggest enabled!", "success"); }
       };
 
       const handleToggleClass = async (classId) => {
         const res = await apiCall("toggleClassBooking", { classId, memberId: member.id });
-        if (res.ok) { onSyncData(res.data); notify("Class booking updated!", "success"); }
-        else notify(res.error || "Could not book", "error");
+        if (res.ok) { onSyncData(res.data); notify("Class updated!", "success"); }
+        else notify(res.error || "Booking failed", "error");
       };
 
       const handleUpiSubmit = async (e) => {
         e.preventDefault();
-        if (!utrInput.trim()) return notify("Enter your UPI Transaction ID / UTR.", "error");
+        if (!utrInput.trim()) return notify("Enter your UPI UTR / Reference No.", "error");
         setSubmitting(true);
         const res = await apiCall("toggleMonthPaid", {
-          memberId: member.id,
-          billingMonth: billing.nextUnpaidYM,
-          paid: true,
-          includePT: billing.nextBreakdown.hasPT,
-          amount: billing.nextFee,
-          method: "UPI (Client)",
-          utr: utrInput.trim(),
-          markedBy: "Client UPI"
+          memberId: member.id, billingMonth: billing.nextUnpaidYM, paid: true,
+          includePT: billing.nextBreakdown.hasPT, amount: billing.nextFee,
+          method: "UPI (Client)", utr: utrInput.trim(), markedBy: "Client UPI"
         });
         setSubmitting(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          setUtrInput("");
-          setShowPayModal(false);
-          notify(`Payment recorded for ${formatMonthLabel(billing.nextUnpaidYM)}! Reminders stopped.`, "success");
-        }
+        if (res.ok) { onSyncData(res.data); setUtrInput(""); setShowPayModal(false); notify("Payment recorded! Reminders stopped.", "success"); }
       };
 
       const handleSendAi = async (e) => {
@@ -547,22 +527,15 @@
         if (!chatInput.trim()) return;
         const userText = chatInput.trim();
         setChatMessages(prev => [...prev, { role: "user", text: userText }]);
-        setChatInput("");
-        setAiTyping(true);
-
+        setChatInput(""); setAiTyping(true);
         const apiKey = (db.settings.geminiApiKey || "").trim();
         try {
           if (!apiKey) throw new Error("NO_KEY");
           const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
+            method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               contents: [{ parts: [{ text: userText }] }],
-              systemInstruction: {
-                parts: [{
-                  text: `You are FitSphere AI Coach in India helping ${member.name}. Today's split: ${workoutRec.todayMuscle}. Keep replies concise (under 4 sentences) and suggest Indian high-protein foods when asked about diet.`
-                }]
-              }
+              systemInstruction: { parts: [{ text: `You are FitSphere AI Coach in India helping ${member.name}. Today's split: ${workoutRec.todayMuscle}. Keep answers under 4 sentences and use Indian nutrition examples.` }] }
             })
           });
           const data = await resp.json();
@@ -571,10 +544,8 @@
           setChatMessages(prev => [...prev, { role: "ai", text: reply }]);
         } catch {
           const q = userText.toLowerCase();
-          let fallback = `Today's target is ${workoutRec.todayMuscle}. Track your weights in the Workout Logbook to beat last week's numbers! (Add a free Gemini API key in Admin Settings for live LLM responses.)`;
-          if (q.includes("diet") || q.includes("protein") || q.includes("food")) {
-            fallback = "Great Indian high-protein combos: 150g paneer bhurji or 4 boiled eggs + 2 rotis + dal + curd, plus roasted chana or soya chunks post-workout.";
-          }
+          let fallback = `Today's target is ${workoutRec.todayMuscle}. Log your weights in the Logbook to beat last week's lifts!`;
+          if (q.includes("diet") || q.includes("protein") || q.includes("food")) fallback = "Indian high-protein picks: 150g paneer bhurji or 4 boiled eggs + 2 rotis + dal + curd, plus roasted chana or soya chunks post-workout.";
           setChatMessages(prev => [...prev, { role: "ai", text: fallback }]);
         } finally { setAiTyping(false); }
       };
@@ -590,13 +561,30 @@
                 <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">{db.settings.gymName}</p>
                 <h2 className="text-lg font-bold text-slate-900">Hi, {member.name.split(" ")[0]} 👋</h2>
               </div>
-              <button onClick={onLogout} className="text-xs font-semibold text-slate-500 hover:text-rose-600 bg-slate-100 px-3 py-1.5 rounded-full">
-                <i className="fas fa-sign-out-alt mr-1"></i> Logout
-              </button>
+              <div className="flex items-center gap-2">
+                {notifPerm !== "granted" && notifPerm !== "unsupported" && (
+                  <button onClick={requestNotifications} className="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1.5 rounded-full" title="Enable Phone Alerts">
+                    <i className="fas fa-bell"></i>
+                  </button>
+                )}
+                <button onClick={onLogout} className="text-xs font-semibold text-slate-500 hover:text-rose-600 bg-slate-100 px-3 py-1.5 rounded-full">
+                  <i className="fas fa-sign-out-alt mr-1"></i> Logout
+                </button>
+              </div>
             </div>
 
+            {/* LIVE IN-APP COACH UNAVAILABLE ALERT BANNER */}
+            {coachUnavailable && (
+              <div className="bg-rose-600 text-white px-4 py-3 flex items-start gap-3 shrink-0 fade-in">
+                <i className="fas fa-triangle-exclamation text-amber-300 mt-0.5 text-base"></i>
+                <div className="text-xs">
+                  <p className="font-bold">Coach Unavailable ({db.settings.coachUnavailableDate || "Today"})</p>
+                  <p className="text-rose-100 mt-0.5">{db.settings.coachAlertMessage || "Coach won't be at the gym today. Follow your workout split in the app."}</p>
+                </div>
+              </div>
+            )}
+
             <div className="flex-1 overflow-y-auto pb-24">
-              {/* HOME TAB */}
               {activeTab === "home" && (
                 <div className="p-5 space-y-5 fade-in">
                   <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 rounded-3xl p-5 text-white shadow-xl">
@@ -606,47 +594,30 @@
                         <h3 className="text-xl font-bold mt-0.5">{billing.isCurrentCyclePaid ? "Membership Active" : "Payment Due"}</h3>
                         <p className="text-xs text-indigo-200 mt-0.5">Joined: {member.joinDate}</p>
                       </div>
-                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                        billing.paymentBadge === "Paid" ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30" :
-                        billing.paymentBadge === "Due Soon" ? "bg-amber-500/20 text-amber-300 border border-amber-400/30" :
-                        "bg-rose-500/20 text-rose-300 border border-rose-400/30"
-                      }`}>{billing.paymentBadge}</span>
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${billing.paymentBadge === "Paid" ? "bg-emerald-500/20 text-emerald-300" : billing.paymentBadge === "Due Soon" ? "bg-amber-500/20 text-amber-300" : "bg-rose-500/20 text-rose-300"}`}>
+                        {billing.paymentBadge}
+                      </span>
                     </div>
 
                     <div className="bg-white/10 rounded-2xl p-3.5 flex items-center justify-between mb-4">
                       <div>
                         <p className="text-[11px] text-indigo-200">Next Due ({formatMonthLabel(billing.nextUnpaidYM)})</p>
                         <p className="text-lg font-bold">₹{billing.nextFee.toLocaleString("en-IN")} <span className="text-xs font-normal text-indigo-200">• {billing.nextDueStr}</span></p>
-                        {billing.nextBreakdown.hasPT && (
-                          <p className="text-[10px] text-amber-300">Includes ₹{billing.nextBreakdown.baseFee} Gym + ₹{billing.nextBreakdown.ptFee} PT</p>
-                        )}
+                        {billing.nextBreakdown.hasPT && <p className="text-[10px] text-amber-300">₹{billing.nextBreakdown.baseFee} Gym + ₹{billing.nextBreakdown.ptFee} PT</p>}
                       </div>
-                      <button onClick={() => setShowPayModal(true)} className="bg-white text-indigo-950 px-4 py-2 rounded-xl text-xs font-bold shadow">
-                        Pay Now
-                      </button>
+                      <button onClick={() => setShowPayModal(true)} className="bg-white text-indigo-950 px-4 py-2 rounded-xl text-xs font-bold shadow">Pay Now</button>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="bg-white/5 rounded-xl py-2">
-                        <p className="text-base font-bold">{billing.paidMonths.length}</p>
-                        <p className="text-[10px] text-indigo-200">Paid Mos</p>
-                      </div>
-                      <div className="bg-white/5 rounded-xl py-2">
-                        <p className="text-base font-bold text-amber-300">{billing.skippedMonths.length}</p>
-                        <p className="text-[10px] text-indigo-200">Skipped</p>
-                      </div>
-                      <div className="bg-white/5 rounded-xl py-2">
-                        <p className="text-base font-bold text-emerald-300">{myLogs.length}</p>
-                        <p className="text-[10px] text-indigo-200">Workouts</p>
-                      </div>
+                      <div className="bg-white/5 rounded-xl py-2"><p className="text-base font-bold">{billing.paidMonths.length}</p><p className="text-[10px] text-indigo-200">Paid Mos</p></div>
+                      <div className="bg-white/5 rounded-xl py-2"><p className="text-base font-bold text-amber-300">{billing.skippedMonths.length}</p><p className="text-[10px] text-indigo-200">Skipped</p></div>
+                      <div className="bg-white/5 rounded-xl py-2"><p className="text-base font-bold text-emerald-300">{myLogs.length}</p><p className="text-[10px] text-indigo-200">Workouts</p></div>
                     </div>
                   </div>
 
                   {/* Coach Notes */}
                   <div className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm">
-                    <h3 className="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
-                      <i className="fas fa-clipboard-user text-indigo-600"></i> Coach's Notes
-                    </h3>
+                    <h3 className="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2"><i className="fas fa-clipboard-user text-indigo-600"></i> Coach's Notes</h3>
                     {(member.coachNotes || []).length === 0 ? (
                       <p className="text-xs text-slate-400">No coach notes yet.</p>
                     ) : (
@@ -661,123 +632,73 @@
                     )}
                   </div>
 
-                  {/* Today & Tomorrow Target */}
+                  {/* Smart Today & Tomorrow Workout Card */}
                   <div className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
                         <span className="text-[10px] font-bold uppercase text-indigo-600">{workoutRec.mode}</span>
                         <h3 className="font-bold text-slate-900 text-base">Today: {workoutRec.todayMuscle}</h3>
                       </div>
-                      <button onClick={() => setShowScheduleModal(true)} className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg">
-                        <i className="fas fa-sliders mr-1"></i> Split
-                      </button>
+                      <button onClick={() => setShowScheduleModal(true)} className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg"><i className="fas fa-sliders mr-1"></i> Split</button>
                     </div>
-
                     {lastSameMuscleLog && (
                       <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
-                        <p className="text-[10px] font-bold uppercase text-amber-700">Last {workoutRec.todayMuscle} Session ({lastSameMuscleLog.date})</p>
+                        <p className="text-[10px] font-bold uppercase text-amber-700">Last {workoutRec.todayMuscle} ({lastSameMuscleLog.date})</p>
                         <p className="text-xs text-slate-800 mt-0.5">{lastSameMuscleLog.notes}</p>
                       </div>
                     )}
-
                     <ul className="space-y-1">
                       {todaySplit.exercises.map((ex, i) => (
-                        <li key={i} className="text-xs text-slate-600 flex items-center gap-2">
-                          <i className="fas fa-check-circle text-indigo-400 text-[10px]"></i> {ex}
-                        </li>
+                        <li key={i} className="text-xs text-slate-600 flex items-center gap-2"><i className="fas fa-check-circle text-indigo-400 text-[10px]"></i> {ex}</li>
                       ))}
                     </ul>
-
                     <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3">
-                      <div>
-                        <p className="text-[10px] uppercase font-bold text-slate-400">Tomorrow's Plan</p>
-                        <p className="text-sm font-bold text-slate-800">{workoutRec.tomorrowMuscle}</p>
-                      </div>
+                      <div><p className="text-[10px] uppercase font-bold text-slate-400">Tomorrow's Plan</p><p className="text-sm font-bold text-slate-800">{workoutRec.tomorrowMuscle}</p></div>
                       <span className={`text-white text-[10px] font-bold px-2.5 py-1 rounded-full ${tomorrowSplit.color}`}>Next</span>
                     </div>
-
-                    <button onClick={() => setActiveTab("workout")} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">
-                      Open Workout Logbook <i className="fas fa-arrow-right ml-1"></i>
-                    </button>
+                    <button onClick={() => setActiveTab("workout")} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">Open Workout Logbook</button>
                   </div>
                 </div>
               )}
 
-              {/* WORKOUT LOGBOOK TAB */}
               {activeTab === "workout" && (
                 <div className="p-5 space-y-5 fade-in">
                   <div className="flex justify-between items-center">
-                    <div>
-                      <h2 className="text-xl font-bold text-slate-900">Workout Logbook</h2>
-                      <p className="text-xs text-slate-500">Log what you trained today & track past weeks.</p>
-                    </div>
+                    <div><h2 className="text-xl font-bold text-slate-900">Workout Logbook</h2><p className="text-xs text-slate-500">Log today & review past weeks.</p></div>
                     <button onClick={() => setShowScheduleModal(true)} className="bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold">Weekly Plan</button>
                   </div>
-
-                  {/* Log Session Form */}
                   <form onSubmit={handleSubmitWorkoutLog} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
                     <div className="flex justify-between items-center">
-                      <label className="text-xs font-bold text-slate-700">Muscle Group Trained Today</label>
-                      <button
-                        type="button"
-                        onClick={() => setLogDetails(WORKOUT_SPLITS[logMuscle].exercises.join(", "))}
-                        className="text-[11px] font-bold text-indigo-600 hover:underline"
-                      >
-                        Auto-fill Exercises
-                      </button>
+                      <label className="text-xs font-bold text-slate-700">Muscle Trained Today</label>
+                      <button type="button" onClick={() => setLogDetails(WORKOUT_SPLITS[logMuscle].exercises.join(", "))} className="text-[11px] font-bold text-indigo-600">Auto-fill</button>
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {MUSCLE_OPTIONS.map(m => (
-                        <button
-                          key={m} type="button" onClick={() => setLogMuscle(m)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                            logMuscle === m ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"
-                          }`}
-                        >{m}</button>
+                        <button key={m} type="button" onClick={() => setLogMuscle(m)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${logMuscle === m ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"}`}>{m}</button>
                       ))}
                     </div>
-                    <textarea
-                      rows="3"
-                      value={logDetails}
-                      onChange={(e) => setLogDetails(e.target.value)}
-                      placeholder="Write exercises, weights & reps (e.g. Bench Press 60kg 4x10, Incline DB 20kg 3x12)..."
-                      className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-xs outline-none focus:border-indigo-500"
-                    ></textarea>
-                    <button disabled={submitting} className="w-full bg-slate-900 hover:bg-indigo-600 text-white py-2.5 rounded-xl text-xs font-bold transition">
-                      {submitting ? "Saving to Sheet..." : `Save ${logMuscle} Log (Next: ${WORKOUT_SPLITS[logMuscle].next})`}
-                    </button>
+                    <textarea rows="3" value={logDetails} onChange={(e) => setLogDetails(e.target.value)} placeholder="Exercises, weights & reps..." className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-xs outline-none"></textarea>
+                    <button disabled={submitting} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">{submitting ? "Saving..." : `Save ${logMuscle} Log`}</button>
                   </form>
-
-                  {/* Workout History */}
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <h3 className="font-bold text-sm text-slate-900">Your Past Workouts ({myLogs.length})</h3>
+                      <h3 className="font-bold text-sm">Past Workouts ({myLogs.length})</h3>
                       <select value={historyFilter} onChange={(e) => setHistoryFilter(e.target.value)} className="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1 font-semibold">
-                        <option value="All">All Muscles</option>
+                        <option value="All">All</option>
                         {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
                       </select>
                     </div>
-                    {myLogs.filter(l => historyFilter === "All" || l.muscleGroup === historyFilter).length === 0 ? (
-                      <p className="text-xs text-slate-400 bg-white p-4 rounded-2xl border border-slate-200 text-center">No workouts logged yet.</p>
-                    ) : (
-                      myLogs
-                        .filter(l => historyFilter === "All" || l.muscleGroup === historyFilter)
-                        .map(log => (
-                          <div key={log.logId} className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
-                            <div className="flex justify-between items-center mb-1">
-                              <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">{log.muscleGroup}</span>
-                              <span className="text-[11px] font-semibold text-slate-400">{log.date}</span>
-                            </div>
-                            <p className="text-xs text-slate-700 leading-relaxed mt-1.5">{log.notes || "Completed session"}</p>
-                            <p className="text-[10px] text-slate-400 mt-1.5">Logged by: <strong>{log.loggedBy || "Client"}</strong></p>
-                          </div>
-                        ))
-                    )}
+                    {myLogs.filter(l => historyFilter === "All" || l.muscleGroup === historyFilter).map(log => (
+                      <div key={log.logId} className="bg-white rounded-2xl p-3.5 border border-slate-200">
+                        <div className="flex justify-between items-center"><span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">{log.muscleGroup}</span><span className="text-[11px] text-slate-400">{log.date}</span></div>
+                        <p className="text-xs text-slate-700 mt-1.5">{log.notes}</p>
+                        <p className="text-[10px] text-slate-400 mt-1">Logged by: <strong>{log.loggedBy || "Client"}</strong></p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
-              {/* CLASSES TAB */}
               {activeTab === "classes" && (
                 <div className="p-5 space-y-4 fade-in">
                   <h2 className="text-xl font-bold text-slate-900">Group Classes</h2>
@@ -786,28 +707,15 @@
                     const isBooked = bookedIds.includes(member.id);
                     const spotsLeft = Math.max(0, Number(cls.totalSpots) - bookedIds.length);
                     return (
-                      <div key={cls.id} className={`bg-white rounded-2xl p-4 border shadow-sm relative overflow-hidden ${isBooked ? "border-indigo-500 ring-1 ring-indigo-500" : "border-slate-200"}`}>
+                      <div key={cls.id} className={`bg-white rounded-2xl p-4 border shadow-sm relative overflow-hidden ${isBooked ? "border-indigo-500" : "border-slate-200"}`}>
                         <div className={`absolute top-0 left-0 w-1.5 h-full ${cls.color || "bg-indigo-600"}`}></div>
                         <div className="pl-2 flex justify-between items-start mb-3">
-                          <div>
-                            <span className="text-[10px] font-bold uppercase text-slate-400">{cls.type}</span>
-                            <h3 className="font-bold text-base text-slate-900">{cls.name}</h3>
-                            <p className="text-xs text-slate-500">{cls.instructor}</p>
-                          </div>
-                          <div className="text-right">
-                            <p className="font-bold text-indigo-600 text-sm">{cls.time}</p>
-                            <p className="text-[11px] text-slate-400">{cls.duration}</p>
-                          </div>
+                          <div><span className="text-[10px] font-bold uppercase text-slate-400">{cls.type}</span><h3 className="font-bold text-base">{cls.name}</h3><p className="text-xs text-slate-500">{cls.instructor}</p></div>
+                          <div className="text-right"><p className="font-bold text-indigo-600 text-sm">{cls.time}</p><p className="text-[11px] text-slate-400">{cls.duration}</p></div>
                         </div>
                         <div className="pl-2 pt-3 border-t border-slate-100 flex items-center justify-between">
                           <span className="text-xs font-semibold text-slate-600">{isBooked ? "Spot Confirmed" : `${spotsLeft} spots left`}</span>
-                          <button
-                            onClick={() => handleToggleClass(cls.id)}
-                            disabled={!isBooked && spotsLeft === 0}
-                            className={`px-4 py-1.5 rounded-xl text-xs font-bold ${isBooked ? "bg-rose-50 text-rose-600 border border-rose-200" : spotsLeft === 0 ? "bg-slate-100 text-slate-400" : "bg-indigo-600 text-white"}`}
-                          >
-                            {isBooked ? "Cancel" : spotsLeft === 0 ? "Full" : "Book Spot"}
-                          </button>
+                          <button onClick={() => handleToggleClass(cls.id)} disabled={!isBooked && spotsLeft === 0} className={`px-4 py-1.5 rounded-xl text-xs font-bold ${isBooked ? "bg-rose-50 text-rose-600" : spotsLeft === 0 ? "bg-slate-100 text-slate-400" : "bg-indigo-600 text-white"}`}>{isBooked ? "Cancel" : spotsLeft === 0 ? "Full" : "Book Spot"}</button>
                         </div>
                       </div>
                     );
@@ -815,44 +723,35 @@
                 </div>
               )}
 
-              {/* QR ENTRY PASS TAB */}
               {activeTab === "qr" && (
                 <div className="p-6 flex flex-col items-center justify-center min-h-[580px] bg-slate-950 text-white fade-in">
                   <span className="text-xs uppercase tracking-widest text-indigo-400 font-bold mb-1">Member Entry Pass</span>
                   <h2 className="text-2xl font-bold mb-1">{member.name}</h2>
-                  <p className="text-xs text-slate-400 mb-6">{member.hasPT ? "Gym + Personal Training" : "Gym Membership"}</p>
+                  <p className="text-xs text-slate-400 mb-6">{member.hasPT ? "Gym + PT" : "Gym Membership"}</p>
                   <div className="bg-white p-5 rounded-3xl shadow-2xl">
                     <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(JSON.stringify({ id: member.id, name: member.name, status: billing.paymentBadge, pt: member.hasPT }))}`} alt="QR" className="w-48 h-48" />
-                  </div>
-                  <div className="mt-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 w-full max-w-xs flex justify-between">
-                    <div><p className="text-xs text-slate-400">Status</p><p className="font-bold text-sm text-emerald-400">{billing.paymentBadge}</p></div>
-                    <div className="text-right"><p className="text-xs text-slate-400">ID</p><p className="font-bold text-sm">{member.id}</p></div>
                   </div>
                 </div>
               )}
 
-              {/* AI COACH TAB */}
               {activeTab === "ai" && (
                 <div className="flex flex-col h-[calc(100vh-145px)] sm:h-[710px] fade-in">
                   <div className="flex-1 overflow-y-auto p-4 space-y-3">
                     {chatMessages.map((msg, i) => (
                       <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                        <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${msg.role === "user" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>
-                          {msg.text}
-                        </div>
+                        <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${msg.role === "user" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>{msg.text}</div>
                       </div>
                     ))}
                     {aiTyping && <div className="text-xs text-slate-400 px-2">Coach is typing...</div>}
                   </div>
                   <form onSubmit={handleSendAi} className="p-3 bg-white border-t border-slate-200 flex gap-2">
-                    <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about diet, form, reps..." className="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about diet, form, reps..." className="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-xs outline-none" />
                     <button type="submit" disabled={aiTyping} className="w-10 h-10 bg-indigo-600 text-white rounded-full flex items-center justify-center shrink-0"><i className="fas fa-paper-plane text-xs"></i></button>
                   </form>
                 </div>
               )}
             </div>
 
-            {/* Bottom Nav */}
             <div className="absolute bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-2.5 flex justify-around items-center z-20">
               {[
                 { id: "home", icon: "fa-home", label: "Home" },
@@ -863,9 +762,7 @@
               ].map(t => (
                 <button key={t.id} onClick={() => setActiveTab(t.id)} className="flex flex-col items-center gap-0.5">
                   {t.special ? (
-                    <div className="-mt-7 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg border-4 border-white flex items-center justify-center">
-                      <i className={`fas ${t.icon} text-lg`}></i>
-                    </div>
+                    <div className="-mt-7 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg border-4 border-white flex items-center justify-center"><i className={`fas ${t.icon} text-lg`}></i></div>
                   ) : (
                     <>
                       <i className={`fas ${t.icon} text-base ${activeTab === t.id ? "text-indigo-600" : "text-slate-400"}`}></i>
@@ -876,74 +773,42 @@
               ))}
             </div>
 
-            {/* CLIENT PAYMENT MODAL (UPLOADED MERCHANT QR OR AUTO UPI QR) */}
             {showPayModal && (
               <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
                 <div className="bg-white rounded-3xl w-full max-w-sm p-5 max-h-[90vh] overflow-y-auto space-y-4 fade-in">
                   <div className="flex justify-between items-center">
-                    <h3 className="font-bold text-lg text-slate-900">Pay Gym Fee</h3>
+                    <h3 className="font-bold text-lg">Pay Gym Fee</h3>
                     <button onClick={() => setShowPayModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
                   </div>
-
                   <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-center space-y-2">
                     <p className="text-xs text-indigo-600 font-bold">{formatMonthLabel(billing.nextUnpaidYM)} • {billing.nextBreakdown.hasPT ? "Gym + PT" : "Gym Only"}</p>
                     <p className="text-3xl font-extrabold text-slate-900">₹{billing.nextFee.toLocaleString("en-IN")}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {billing.nextBreakdown.isFirst ? "1st Month Joining" : "Monthly"}: ₹{billing.nextBreakdown.baseFee}
-                      {billing.nextBreakdown.hasPT ? ` + PT: ₹${billing.nextBreakdown.ptFee}` : ""}
-                    </p>
-
-                    {/* Show Admin's Uploaded Payment QR if provided, else Dynamic UPI QR */}
-                    <div className="bg-white p-3 rounded-2xl inline-block shadow-sm border border-slate-200 mt-1">
-                      <img
-                        src={db.settings.paymentQrImage
-                          ? db.settings.paymentQrImage
-                          : `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(upiDeepLink)}`}
-                        alt="Scan to Pay"
-                        className="w-44 h-44 object-contain mx-auto"
-                      />
+                    <div className="bg-white p-3 rounded-2xl inline-block border border-slate-200">
+                      <img src={db.settings.paymentQrImage ? db.settings.paymentQrImage : `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(upiDeepLink)}`} alt="Scan to Pay" className="w-44 h-44 object-contain mx-auto" />
                     </div>
-
-                    <div className="flex items-center justify-center gap-2 text-xs text-slate-700 pt-1">
-                      <span>UPI: <strong>{db.settings.upiId || "fitgym@upi"}</strong></span>
-                      <button
-                        type="button"
-                        onClick={() => { navigator.clipboard?.writeText(db.settings.upiId || ""); notify("UPI ID copied!", "success"); }}
-                        className="text-indigo-600 font-bold underline"
-                      >Copy</button>
-                    </div>
-
-                    <a href={upiDeepLink} className="block w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-bold">
-                      <i className="fas fa-mobile-screen mr-1"></i> Pay Directly via GPay / PhonePe
-                    </a>
+                    <p className="text-xs text-slate-700">UPI: <strong>{db.settings.upiId || "fitgym@upi"}</strong></p>
+                    <a href={upiDeepLink} className="block w-full bg-indigo-600 text-white py-2.5 rounded-xl text-xs font-bold">Open GPay / PhonePe</a>
                   </div>
-
                   <form onSubmit={handleUpiSubmit} className="space-y-3">
-                    <div>
-                      <label className="text-xs font-semibold text-slate-600 block mb-1">Enter UPI UTR / Reference Number:</label>
-                      <input type="text" required value={utrInput} onChange={(e) => setUtrInput(e.target.value)} placeholder="e.g. 434219801234" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-indigo-500" />
-                    </div>
-                    <button disabled={submitting} className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-bold">
-                      {submitting ? "Confirming..." : "Submit Payment & Stop Reminders"}
-                    </button>
+                    <input type="text" required value={utrInput} onChange={(e) => setUtrInput(e.target.value)} placeholder="Enter UPI UTR / Ref No." className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm" />
+                    <button disabled={submitting} className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-bold">{submitting ? "Confirming..." : "Confirm Payment & Stop Reminders"}</button>
                   </form>
                 </div>
               </div>
             )}
 
-            {/* WEEKLY SCHEDULE MODAL */}
             {showScheduleModal && (
               <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
                 <div className="bg-white rounded-3xl w-full max-w-sm p-5 max-h-[85vh] overflow-y-auto space-y-4 fade-in">
                   <div className="flex justify-between items-center">
-                    <h3 className="font-bold text-base text-slate-900">Weekly Split Schedule</h3>
+                    <h3 className="font-bold text-base">Weekly Split Schedule</h3>
                     <button onClick={() => setShowScheduleModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
                   </div>
                   <div className="space-y-2">
                     {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(day => (
                       <div key={day} className="flex items-center justify-between gap-3">
-                        <span className="text-xs font-bold text-slate-700 w-24">{day}</span>
-                        <select value={schedDraft[day] || "Rest & Recovery"} onChange={(e) => setSchedDraft({ ...schedDraft, [day]: e.target.value })} className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium">
+                        <span className="text-xs font-bold w-24">{day}</span>
+                        <select value={schedDraft[day] || "Rest & Recovery"} onChange={(e) => setSchedDraft({ ...schedDraft, [day]: e.target.value })} className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs">
                           {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
                         </select>
                       </div>
@@ -962,7 +827,7 @@
     }
 
     // =========================================================================
-    // COMPONENT 3: ADMIN / COACH PORTAL
+    // COMPONENT 3: ADMIN / COACH PORTAL (WITH COACH AVAILABILITY BROADCAST)
     // =========================================================================
     function AdminPortal({ admin, db, scriptUrl, onSetScriptUrl, apiCall, onSyncData, onLogout, notify }) {
       const [activeTab, setActiveTab] = useState("dashboard");
@@ -973,96 +838,97 @@
       const [reportMonth, setReportMonth] = useState(currentYearMonth());
       const [busy, setBusy] = useState(false);
 
-      const [newMem, setNewMem] = useState({
-        name: "", phone: "", email: "", password: "1234",
-        joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true
-      });
+      // Coach Availability Toggle State
+      const [coachAvail, setCoachAvail] = useState(() => String(db.settings.coachAvailable).toLowerCase() !== "false");
+      const [unavailDate, setUnavailDate] = useState(db.settings.coachUnavailableDate || todayISO());
+      const [unavailMsg, setUnavailMsg] = useState(db.settings.coachAlertMessage || "Coach will not be available at the gym today. Please follow your workout split in the app.");
+
+      const [newMem, setNewMem] = useState({ name: "", phone: "", email: "", password: "1234", joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true });
       const [noteInput, setNoteInput] = useState("");
       const [trainerMuscle, setTrainerMuscle] = useState("Chest");
       const [trainerLogNotes, setTrainerLogNotes] = useState("");
-
       const [settingsForm, setSettingsForm] = useState(db.settings);
       const [sheetUrlDraft, setSheetUrlDraft] = useState(scriptUrl);
 
-      useEffect(() => { setSettingsForm(db.settings); }, [db.settings]);
+      useEffect(() => {
+        setSettingsForm(db.settings);
+        setCoachAvail(String(db.settings.coachAvailable).toLowerCase() !== "false");
+      }, [db.settings]);
 
-      const selectedMember = useMemo(
-        () => db.members.find(m => m.id === selectedMemberId) || null,
-        [db.members, selectedMemberId]
-      );
-
+      const selectedMember = useMemo(() => db.members.find(m => m.id === selectedMemberId) || null, [db.members, selectedMemberId]);
       const waBridgeEnabled = String(db.settings.enableWaBridge).toLowerCase() === "true";
 
       const stats = useMemo(() => {
-        let dueSoonOrOverdue = 0, paidThisMonth = 0, ptMembers = 0, totalRev = 0;
+        let paidThisMonth = 0, ptMembers = 0, totalRev = 0;
         db.members.forEach(m => {
           const b = computeMemberBilling(m, db.settings);
           if (b.isCurrentCyclePaid) paidThisMonth++;
-          if (b.paymentBadge === "Due Soon" || b.paymentBadge === "Overdue") dueSoonOrOverdue++;
           if (m.hasPT) ptMembers++;
           totalRev += b.totalPaid;
         });
-        return { total: db.members.length, paidThisMonth, dueSoonOrOverdue, ptMembers, totalRev };
+        return { total: db.members.length, paidThisMonth, ptMembers, totalRev };
       }, [db]);
 
       const filteredMembers = useMemo(() => {
         const q = searchQuery.toLowerCase();
-        return db.members.filter(m =>
-          m.name.toLowerCase().includes(q) || m.phone.includes(q) || m.email.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
-        );
+        return db.members.filter(m => m.name.toLowerCase().includes(q) || m.phone.includes(q) || m.email.toLowerCase().includes(q) || m.id.toLowerCase().includes(q));
       }, [db.members, searchQuery]);
+
+      const handleUpdateCoachAvailability = async (nextAvailable) => {
+        setBusy(true);
+        const res = await apiCall("updateCoachAvailability", {
+          available: nextAvailable,
+          date: unavailDate,
+          message: unavailMsg,
+          notifyMembers: !nextAvailable
+        });
+        setBusy(false);
+        if (res.ok) {
+          setCoachAvail(nextAvailable);
+          onSyncData(res.data);
+          notify(res.summary || (nextAvailable ? "Marked Available!" : "Unavailable alert sent!"), "success");
+        } else {
+          notify(res.error || "Could not update availability", "error");
+        }
+      };
+
+      const shareCoachUnavailableToWhatsAppGroup = () => {
+        const text = `⚠️ *${db.settings.gymName} Coach Update (${unavailDate})*\nCoach will NOT be available in the gym on ${unavailDate}.\n${unavailMsg}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
+      };
 
       const handleAddMember = async (e) => {
         e.preventDefault(); setBusy(true);
         const res = await apiCall("registerMember", { ...newMem, addedBy: "Admin" });
         setBusy(false);
         if (res.ok) {
-          onSyncData(res.data);
-          setShowAddModal(false);
+          onSyncData(res.data); setShowAddModal(false);
           setNewMem({ name: "", phone: "", email: "", password: "1234", joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true });
-          notify("Member saved directly to Google Sheets!", "success");
-        } else notify(res.error || "Failed to add member", "error");
+          notify("Member added to Google Sheets!", "success");
+        } else notify(res.error || "Failed", "error");
       };
 
       const handleDeleteMember = async (id, name) => {
-        if (!window.confirm(`Permanently delete ${name} from App & Google Sheets?`)) return;
+        if (!window.confirm(`Delete ${name} permanently from App & Google Sheets?`)) return;
         setBusy(true);
         const res = await apiCall("deleteMember", { id });
         setBusy(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          if (selectedMemberId === id) setSelectedMemberId(null);
-          notify(`${name} deleted from Google Sheets.`, "success");
-        }
+        if (res.ok) { onSyncData(res.data); if (selectedMemberId === id) setSelectedMemberId(null); notify(`${name} deleted.`, "success"); }
       };
 
       const handleTogglePT = async (memberId, nextHasPT) => {
         setBusy(true);
         const res = await apiCall("toggleMemberPT", { memberId, hasPT: nextHasPT });
         setBusy(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          notify(
-            nextHasPT
-              ? `PT Activated (+₹${db.settings.ptMonthlyFee}/mo) — synced to Sheet!`
-              : `PT Cancelled — upcoming unpaid months will charge Gym Only (₹${db.settings.monthlyFee}).`,
-            "success"
-          );
-        }
+        if (res.ok) { onSyncData(res.data); notify(nextHasPT ? "PT Enabled!" : "PT Cancelled for upcoming months.", "success"); }
       };
 
       const handleToggleMonthPaid = async (member, billingMonth, makePaid, overridePT) => {
         setBusy(true);
         const includePT = overridePT !== undefined ? overridePT : isPTActiveForMonth(member, billingMonth);
-        const res = await apiCall("toggleMonthPaid", {
-          memberId: member.id, billingMonth, paid: makePaid, includePT,
-          method: "Admin Tick", markedBy: admin.name
-        });
+        const res = await apiCall("toggleMonthPaid", { memberId: member.id, billingMonth, paid: makePaid, includePT, method: "Admin Tick", markedBy: admin.name });
         setBusy(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          notify(makePaid ? `${formatMonthLabel(billingMonth)} marked PAID (Reminders OFF).` : `${formatMonthLabel(billingMonth)} marked Unpaid.`, "success");
-        }
+        if (res.ok) { onSyncData(res.data); notify(makePaid ? "Marked PAID (Reminders OFF)." : "Marked Unpaid.", "success"); }
       };
 
       const handleAddCoachNote = async (e) => {
@@ -1071,7 +937,7 @@
         setBusy(true);
         const res = await apiCall("addCoachNote", { memberId: selectedMember.id, text: noteInput.trim(), author: "Coach Kunal" });
         setBusy(false);
-        if (res.ok) { onSyncData(res.data); setNoteInput(""); notify("Note posted to client profile!", "success"); }
+        if (res.ok) { onSyncData(res.data); setNoteInput(""); notify("Note posted to client app!", "success"); }
       };
 
       const handleTrainerLogWorkout = async (e) => {
@@ -1079,48 +945,34 @@
         if (!selectedMember) return;
         setBusy(true);
         const res = await apiCall("logWorkout", {
-          memberId: selectedMember.id,
-          muscleGroup: trainerMuscle,
+          memberId: selectedMember.id, muscleGroup: trainerMuscle,
           notes: trainerLogNotes.trim() || WORKOUT_SPLITS[trainerMuscle].exercises.join(", "),
           loggedBy: "Coach Kunal"
         });
         setBusy(false);
-        if (res.ok) {
-          onSyncData(res.data);
-          setTrainerLogNotes("");
-          notify(`Logged ${trainerMuscle} workout on ${selectedMember.name}'s profile!`, "success");
-        }
+        if (res.ok) { onSyncData(res.data); setTrainerLogNotes(""); notify("Workout logged for client!", "success"); }
       };
 
-      // Smart WhatsApp Remind: Auto-sends via Baileys Bridge if toggle is ON, else opens 1-click wa.me!
       const handleWhatsAppRemind = async (member) => {
         const b = computeMemberBilling(member, db.settings);
         const planText = b.nextBreakdown.hasPT ? "Gym + PT" : "Gym Membership";
         const msg = `Hi ${member.name}, gentle reminder from ${db.settings.gymName}: Your upcoming ${planText} fee of ₹${b.nextFee} is due on ${b.nextDueStr}. UPI: ${db.settings.upiId || "at reception"}. If already paid, kindly ignore this message.`;
-
         if (waBridgeEnabled && scriptUrl) {
           setBusy(true);
           const res = await apiCall("sendSingleWhatsApp", { phone: member.phone, message: msg });
           setBusy(false);
           if (res.ok) return notify(res.message, "success");
-          notify(`${res.error} — opening WhatsApp manually instead.`, "error");
         }
-
         const cleanPhone = member.phone.replace(/\D/g, "");
-        const fullPhone = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
-        window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+        window.open(`https://wa.me/${cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
       };
 
       const handleQrUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        try {
-          const compressed = await compressQrImage(file);
-          setSettingsForm(prev => ({ ...prev, paymentQrImage: compressed }));
-          notify("QR image loaded! Click 'Save All Settings' to sync to Google Sheets.", "success");
-        } catch {
-          notify("Could not read image file.", "error");
-        }
+        const compressed = await compressQrImage(file);
+        setSettingsForm(prev => ({ ...prev, paymentQrImage: compressed }));
+        notify("QR loaded! Click 'Save All Settings' to sync.", "success");
       };
 
       const handleSaveSettings = async (e) => {
@@ -1128,18 +980,16 @@
         onSetScriptUrl(sheetUrlDraft.trim());
         const res = await apiCall("saveSettings", { settings: settingsForm });
         setBusy(false);
-        if (res.ok) { onSyncData(res.data); notify("Settings, QR & pricing synced to Google Sheets!", "success"); }
+        if (res.ok) { onSyncData(res.data); notify("Settings synced to Google Sheets!", "success"); }
         else notify(res.error || "Save failed", "error");
       };
 
       const handleTestBridge = async () => {
-        if (!scriptUrl) return notify("Connect your Google Apps Script URL first.", "error");
+        if (!scriptUrl) return notify("Connect Google Sheet URL first.", "error");
         setBusy(true);
         const res = await apiCall("testWhatsAppBridge", {
-          waBridgeUrl: settingsForm.waBridgeUrl,
-          waBridgeSecret: settingsForm.waBridgeSecret,
-          adminWhatsapp: settingsForm.adminWhatsapp,
-          gymName: settingsForm.gymName
+          waBridgeUrl: settingsForm.waBridgeUrl, waBridgeSecret: settingsForm.waBridgeSecret,
+          adminWhatsapp: settingsForm.adminWhatsapp, gymName: settingsForm.gymName
         });
         setBusy(false);
         notify(res.ok ? res.message : res.error, res.ok ? "success" : "error");
@@ -1149,50 +999,34 @@
         const rows = db.members.map(m => {
           const b = computeMemberBilling(m, db.settings);
           return {
-            "Member ID": m.id,
-            "Name": m.name,
-            "Phone": m.phone,
-            "Email": m.email,
-            "Coming Since": m.joinDate,
-            "Current Plan": m.hasPT ? "Gym + PT" : "Gym Only",
+            "Member ID": m.id, "Name": m.name, "Phone": m.phone, "Email": m.email,
+            "Coming Since": m.joinDate, "Current Plan": m.hasPT ? "Gym + PT" : "Gym Only",
             [`Coming in ${formatMonthLabel(reportMonth)}`]: b.paidMonths.includes(reportMonth) ? "YES" : "NO",
-            "Status": b.paymentBadge,
-            "Next Due Date": b.nextDueStr,
-            "Next Fee (INR)": b.nextFee,
+            "Status": b.paymentBadge, "Next Due": b.nextDueStr, "Next Fee": b.nextFee,
             "Months Paid": b.paidMonths.map(formatMonthLabel).join(", ") || "None",
             "PT Months": (m.ptMonths || []).map(formatMonthLabel).join(", ") || "None",
-            "Skipped Months": b.skippedMonths.map(formatMonthLabel).join(", ") || "None",
-            "Total Paid (INR)": b.totalPaid
+            "Skipped": b.skippedMonths.map(formatMonthLabel).join(", ") || "None",
+            "Total Paid": b.totalPaid
           };
         });
-        const ws = XLSX.utils.json_to_sheet(rows);
         const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, `Report ${reportMonth}`);
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), `Report ${reportMonth}`);
         if (db.payments?.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.payments), "Payments");
         if (db.workoutLogs?.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.workoutLogs), "WorkoutLogs");
         XLSX.writeFile(wb, `${(db.settings.gymName || "FitSphere").replace(/\s+/g, "_")}_${reportMonth}.xlsx`);
-        notify("Excel report (.xlsx) downloaded!", "success");
+        notify("Excel report downloaded!", "success");
       };
 
       const shareReportOnWhatsApp = async () => {
         const comingCount = db.members.filter(m => (m.paidMonths || []).includes(reportMonth)).length;
-        const skippedCount = db.members.filter(m => computeMemberBilling(m, db.settings).skippedMonths.length > 0).length;
-        const text =
-          `📊 *${db.settings.gymName} Report (${formatMonthLabel(reportMonth)})*\n` +
-          `• Total Members: ${db.members.length}\n` +
-          `• PT Active Members: ${stats.ptMembers}\n` +
-          `• Paid & Coming: ${comingCount}\n` +
-          `• With Skipped Months: ${skippedCount}\n` +
-          `• Cumulative Revenue: ₹${stats.totalRev.toLocaleString("en-IN")}`;
-
+        const text = `📊 *${db.settings.gymName} Report (${formatMonthLabel(reportMonth)})*\n• Total Members: ${db.members.length}\n• PT Active: ${stats.ptMembers}\n• Paid & Coming: ${comingCount}\n• Revenue: ₹${stats.totalRev.toLocaleString("en-IN")}`;
         if (waBridgeEnabled && scriptUrl) {
           setBusy(true);
           const res = await apiCall("sendSingleWhatsApp", { phone: db.settings.adminWhatsapp, message: text });
           setBusy(false);
-          if (res.ok) return notify("WhatsApp summary sent automatically to Admin!", "success");
+          if (res.ok) return notify("Sent to Admin WhatsApp!", "success");
         }
-        const adminWa = (db.settings.adminWhatsapp || "").replace(/\D/g, "");
-        window.open(`https://wa.me/${adminWa}?text=${encodeURIComponent(text)}`, "_blank");
+        window.open(`https://wa.me/${(db.settings.adminWhatsapp || "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank");
       };
 
       const navItems = [
@@ -1204,7 +1038,6 @@
 
       return (
         <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row">
-          {/* Mobile Header + Hamburger */}
           <header className="md:hidden bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center"><i className="fas fa-dumbbell text-sm"></i></div>
@@ -1221,10 +1054,8 @@
             <div className="p-6 border-b border-slate-800 flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center"><i className="fas fa-dumbbell"></i></div>
               <div>
-                <h1 className="font-bold text-base leading-tight truncate max-w-[140px]">{db.settings.gymName}</h1>
-                <p className="text-[10px] text-emerald-400">
-                  {waBridgeEnabled ? "WA Auto-Bridge: ON" : "WA Mode: 1-Click Built-in"}
-                </p>
+                <h1 className="font-bold text-base truncate max-w-[140px]">{db.settings.gymName}</h1>
+                <p className="text-[10px] text-emerald-400">{waBridgeEnabled ? "WA Auto-Bridge: ON" : "WA Mode: 1-Click"}</p>
               </div>
             </div>
             <nav className="flex-1 p-4 space-y-1.5">
@@ -1235,44 +1066,72 @@
               ))}
             </nav>
             <div className="p-4 border-t border-slate-800 space-y-2">
-              <div className="px-3 py-2 bg-slate-900 rounded-xl">
-                <p className="text-xs font-bold truncate">{admin.name}</p>
-                <p className="text-[10px] text-slate-400 truncate">{admin.email}</p>
-              </div>
-              <button onClick={onLogout} className="w-full py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10 rounded-lg">
-                <i className="fas fa-sign-out-alt mr-1"></i> Sign Out
-              </button>
+              <div className="px-3 py-2 bg-slate-900 rounded-xl"><p className="text-xs font-bold truncate">{admin.name}</p><p className="text-[10px] text-slate-400 truncate">{admin.email}</p></div>
+              <button onClick={onLogout} className="w-full py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10 rounded-lg"><i className="fas fa-sign-out-alt mr-1"></i> Sign Out</button>
             </div>
           </aside>
 
           <main className="flex-1 p-4 md:p-8 overflow-x-hidden">
-            {/* DASHBOARD */}
             {activeTab === "dashboard" && (
               <div className="space-y-6 fade-in">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-2xl font-bold text-slate-900">Dashboard</h2>
-                    <p className="text-xs text-slate-500">
-                      1st Mo: ₹{db.settings.firstMonthFee} • Monthly: ₹{db.settings.monthlyFee} • PT Add-on: +₹{db.settings.ptMonthlyFee}
-                    </p>
+                    <p className="text-xs text-slate-500">1st Mo: ₹{db.settings.firstMonthFee} • Monthly: ₹{db.settings.monthlyFee} • PT: +₹{db.settings.ptMonthlyFee}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <button disabled={busy} onClick={async () => { setBusy(true); const r = await apiCall("triggerRemindersNow", {}); setBusy(false); notify(r.ok ? r.summary : "Connect Sheet URL first.", r.ok ? "success" : "error"); }} className="bg-amber-500 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-bell mr-1"></i> Run Reminders</button>
+                    <button onClick={() => setShowAddModal(true)} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-user-plus mr-1"></i> Add Member</button>
+                  </div>
+                </div>
+
+                {/* COACH AVAILABILITY TOGGLE CARD */}
+                <div className={`rounded-2xl p-5 border shadow-sm transition ${coachAvail ? "bg-white border-emerald-200" : "bg-rose-50 border-rose-300"}`}>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white ${coachAvail ? "bg-emerald-600" : "bg-rose-600"}`}>
+                        <i className={`fas ${coachAvail ? "fa-user-check" : "fa-user-slash"} text-lg`}></i>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-slate-900 text-base">
+                          Coach Gym Availability: <span className={coachAvail ? "text-emerald-600" : "text-rose-600"}>{coachAvail ? "Available in Gym" : "UNAVAILABLE"}</span>
+                        </h3>
+                        <p className="text-xs text-slate-500">Switch OFF to alert all members via Mobile App Banner, Email & WhatsApp.</p>
+                      </div>
+                    </div>
                     <button
+                      type="button"
                       disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        const res = await apiCall("triggerRemindersNow", {});
-                        setBusy(false);
-                        notify(res.ok ? res.summary : "Connect Sheet URL first.", res.ok ? "success" : "error");
+                      onClick={() => {
+                        if (coachAvail) setCoachAvail(false);
+                        else handleUpdateCoachAvailability(true);
                       }}
-                      className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-bold"
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition ${coachAvail ? "bg-rose-600 hover:bg-rose-700 text-white" : "bg-emerald-600 hover:bg-emerald-700 text-white"}`}
                     >
-                      <i className="fas fa-bell mr-1"></i> Run Reminders Now
-                    </button>
-                    <button onClick={() => setShowAddModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold">
-                      <i className="fas fa-user-plus mr-1"></i> Add Member
+                      {coachAvail ? "Mark Coach Unavailable" : "Mark Back Available"}
                     </button>
                   </div>
+
+                  {!coachAvail && (
+                    <div className="mt-4 pt-4 border-t border-rose-200 grid grid-cols-1 sm:grid-cols-3 gap-3 fade-in">
+                      <div>
+                        <label className="text-[11px] font-bold text-rose-900 block mb-1">Unavailable Date</label>
+                        <input type="date" value={unavailDate} onChange={(e) => setUnavailDate(e.target.value)} className="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs" />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label className="text-[11px] font-bold text-rose-900 block mb-1">Alert Message to Members</label>
+                        <input type="text" value={unavailMsg} onChange={(e) => setUnavailMsg(e.target.value)} className="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs" />
+                      </div>
+                      <div className="sm:col-span-3 flex flex-wrap gap-2">
+                        <button disabled={busy} onClick={() => handleUpdateCoachAvailability(false)} className="bg-rose-600 hover:bg-rose-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold">
+                          <i className="fas fa-bullhorn mr-1"></i> {busy ? "Broadcasting..." : "Save & Send App + Email + WA Alerts"}
+                        </button>
+                        <button type="button" onClick={shareCoachUnavailableToWhatsAppGroup} className="bg-green-600 hover:bg-green-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold">
+                          <i className="fab fa-whatsapp mr-1"></i> 1-Click Share to Gym WhatsApp Group
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1299,28 +1158,15 @@
                         <div key={m.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold text-sm text-slate-900">{m.name}</span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${m.hasPT ? "bg-purple-100 text-purple-700" : "bg-slate-200 text-slate-600"}`}>
-                                {m.hasPT ? "Gym + PT" : "Gym Only"}
-                              </span>
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.paymentBadge === "Paid" ? "bg-emerald-100 text-emerald-700" : b.paymentBadge === "Due Soon" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"}`}>
-                                {b.paymentBadge}
-                              </span>
+                              <span className="font-bold text-sm">{m.name}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${m.hasPT ? "bg-purple-100 text-purple-700" : "bg-slate-200 text-slate-600"}`}>{m.hasPT ? "Gym + PT" : "Gym Only"}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.paymentBadge === "Paid" ? "bg-emerald-100 text-emerald-700" : b.paymentBadge === "Due Soon" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"}`}>{b.paymentBadge}</span>
                             </div>
                             <p className="text-xs text-slate-500 mt-0.5">Next Due: <strong>{b.nextDueStr}</strong> (₹{b.nextFee}) • Skipped: {b.skippedMonths.length}</p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              onClick={() => handleToggleMonthPaid(m, b.curYM, !b.isCurrentCyclePaid)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${b.isCurrentCyclePaid ? "bg-emerald-600 text-white" : "bg-white border border-emerald-600 text-emerald-700"}`}
-                            >
-                              {b.isCurrentCyclePaid ? "✓ Paid (No Alert)" : `Tick Paid (${formatMonthLabel(b.curYM)})`}
-                            </button>
-                            {!b.isCurrentCyclePaid && (
-                              <button onClick={() => handleWhatsAppRemind(m)} className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold">
-                                <i className="fab fa-whatsapp mr-1"></i> {waBridgeEnabled ? "Auto-Send WA" : "Remind"}
-                              </button>
-                            )}
+                            <button onClick={() => handleToggleMonthPaid(m, b.curYM, !b.isCurrentCyclePaid)} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${b.isCurrentCyclePaid ? "bg-emerald-600 text-white" : "bg-white border border-emerald-600 text-emerald-700"}`}>{b.isCurrentCyclePaid ? "✓ Paid (No Alert)" : `Tick Paid (${formatMonthLabel(b.curYM)})`}</button>
+                            {!b.isCurrentCyclePaid && <button onClick={() => handleWhatsAppRemind(m)} className="px-3 py-1.5 bg-green-600 text-white rounded-lg text-xs font-bold"><i className="fab fa-whatsapp mr-1"></i> Remind</button>}
                             <button onClick={() => setSelectedMemberId(m.id)} className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-bold">Profile</button>
                           </div>
                         </div>
@@ -1331,31 +1177,21 @@
               </div>
             )}
 
-            {/* MEMBERS & PT TAB */}
             {activeTab === "members" && (
               <div className="space-y-5 fade-in">
                 <div className="flex flex-col sm:flex-row justify-between gap-3">
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900">Members & PT Plans</h2>
-                    <p className="text-xs text-slate-500">Toggle PT on/off or tick Paid — writes directly to Google Sheets.</p>
-                  </div>
+                  <div><h2 className="text-2xl font-bold">Members & PT Plans</h2><p className="text-xs text-slate-500">Live two-way sync with Google Sheets.</p></div>
                   <div className="flex gap-2">
                     <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search..." className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs w-full sm:w-52" />
                     <button onClick={() => setShowAddModal(true)} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap">+ Add Member</button>
                   </div>
                 </div>
-
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse min-w-[820px] text-xs">
                       <thead>
                         <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
-                          <th className="p-3.5">Member</th>
-                          <th className="p-3.5">PT Checkpoint</th>
-                          <th className="p-3.5">Next Due & Fee</th>
-                          <th className="p-3.5">Current Paid?</th>
-                          <th className="p-3.5">Skipped</th>
-                          <th className="p-3.5 text-right">Actions</th>
+                          <th className="p-3.5">Member</th><th className="p-3.5">PT Checkpoint</th><th className="p-3.5">Next Due</th><th className="p-3.5">Current Paid?</th><th className="p-3.5">Skipped</th><th className="p-3.5 text-right">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -1363,35 +1199,23 @@
                           const b = computeMemberBilling(m, db.settings);
                           return (
                             <tr key={m.id} className="hover:bg-slate-50">
-                              <td className="p-3.5">
-                                <p className="font-bold text-slate-900">{m.name}</p>
-                                <p className="text-[11px] text-slate-500">{m.phone} • Joined {m.joinDate}</p>
-                              </td>
+                              <td className="p-3.5"><p className="font-bold">{m.name}</p><p className="text-[11px] text-slate-500">{m.phone} • {m.joinDate}</p></td>
                               <td className="p-3.5">
                                 <label className="inline-flex items-center gap-2 cursor-pointer">
                                   <input type="checkbox" checked={Boolean(m.hasPT)} onChange={(e) => handleTogglePT(m.id, e.target.checked)} className="w-4 h-4 accent-purple-600" />
-                                  <span className={`font-bold ${m.hasPT ? "text-purple-700" : "text-slate-500"}`}>
-                                    {m.hasPT ? `Gym + PT (+₹${db.settings.ptMonthlyFee})` : "Gym Only"}
-                                  </span>
+                                  <span className={`font-bold ${m.hasPT ? "text-purple-700" : "text-slate-500"}`}>{m.hasPT ? "Gym + PT" : "Gym Only"}</span>
                                 </label>
                               </td>
-                              <td className="p-3.5">
-                                <p className="font-bold text-slate-800">{b.nextDueStr}</p>
-                                <p className="text-[11px] text-indigo-600 font-semibold">₹{b.nextFee.toLocaleString("en-IN")}</p>
-                              </td>
+                              <td className="p-3.5"><p className="font-bold">{b.nextDueStr}</p><p className="text-[11px] text-indigo-600 font-semibold">₹{b.nextFee}</p></td>
                               <td className="p-3.5">
                                 <label className="inline-flex items-center gap-2 cursor-pointer">
                                   <input type="checkbox" checked={b.isCurrentCyclePaid} onChange={(e) => handleToggleMonthPaid(m, b.curYM, e.target.checked)} className="w-4 h-4 accent-emerald-600" />
-                                  <span className={`font-bold ${b.isCurrentCyclePaid ? "text-emerald-700" : "text-rose-600"}`}>
-                                    {b.isCurrentCyclePaid ? "Paid (Alert Off)" : "Unpaid"}
-                                  </span>
+                                  <span className={`font-bold ${b.isCurrentCyclePaid ? "text-emerald-700" : "text-rose-600"}`}>{b.isCurrentCyclePaid ? "Paid" : "Unpaid"}</span>
                                 </label>
                               </td>
-                              <td className="p-3.5 text-rose-600 font-semibold">
-                                {b.skippedMonths.length ? b.skippedMonths.map(formatMonthLabel).join(", ") : <span className="text-emerald-600">None</span>}
-                              </td>
+                              <td className="p-3.5 text-rose-600 font-semibold">{b.skippedMonths.length ? b.skippedMonths.map(formatMonthLabel).join(", ") : <span className="text-emerald-600">None</span>}</td>
                               <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
-                                <button onClick={() => setSelectedMemberId(m.id)} className="px-2.5 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg font-bold">Profile & Logbook</button>
+                                <button onClick={() => setSelectedMemberId(m.id)} className="px-2.5 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg font-bold">Profile</button>
                                 <button onClick={() => handleWhatsAppRemind(m)} className="px-2.5 py-1.5 bg-green-50 text-green-700 rounded-lg font-bold"><i className="fab fa-whatsapp"></i></button>
                                 <button onClick={() => handleDeleteMember(m.id, m.name)} className="px-2.5 py-1.5 bg-rose-50 text-rose-600 rounded-lg font-bold"><i className="fas fa-trash"></i></button>
                               </td>
@@ -1405,351 +1229,181 @@
               </div>
             )}
 
-            {/* REPORTS TAB */}
             {activeTab === "reports" && (
               <div className="space-y-6 fade-in">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div>
-                    <h2 className="text-2xl font-bold text-slate-900">Monthly Sheet & Audit Report</h2>
-                    <p className="text-xs text-slate-500">Includes Gym vs PT history, paid months, join dates, and skipped months.</p>
-                  </div>
+                  <div><h2 className="text-2xl font-bold">Monthly Reports</h2><p className="text-xs text-slate-500">Download full Excel sheet or email/WhatsApp summary.</p></div>
                   <div className="flex flex-wrap gap-2">
                     <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold" />
-                    <button onClick={downloadExcelReport} className="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-file-excel mr-1"></i> Download Excel</button>
-                    <button onClick={shareReportOnWhatsApp} className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fab fa-whatsapp mr-1"></i> WhatsApp Summary</button>
-                    <button
-                      disabled={busy}
-                      onClick={async () => {
-                        setBusy(true);
-                        const res = await apiCall("sendReportNow", { reportType: "On-Demand" });
-                        setBusy(false);
-                        notify(res.ok ? res.summary : "Connect Sheet URL first.", res.ok ? "success" : "error");
-                      }}
-                      className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold"
-                    >
-                      <i className="fas fa-envelope mr-1"></i> Email Sheet Now
-                    </button>
+                    <button onClick={downloadExcelReport} className="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-file-excel mr-1"></i> Excel</button>
+                    <button onClick={shareReportOnWhatsApp} className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fab fa-whatsapp mr-1"></i> WhatsApp</button>
+                    <button disabled={busy} onClick={async () => { setBusy(true); const r = await apiCall("sendReportNow", { reportType: "On-Demand" }); setBusy(false); notify(r.ok ? r.summary : "Connect Sheet URL first.", r.ok ? "success" : "error"); }} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-envelope mr-1"></i> Email Sheet</button>
                   </div>
                 </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse min-w-[820px] text-xs">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
-                          <th className="p-3.5">Member</th>
-                          <th className="p-3.5">Joined</th>
-                          <th className="p-3.5">Active {formatMonthLabel(reportMonth)}?</th>
-                          <th className="p-3.5">Paid Months</th>
-                          <th className="p-3.5">PT Months</th>
-                          <th className="p-3.5">Skipped</th>
-                          <th className="p-3.5 text-right">Total Paid</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {db.members.map(m => {
-                          const b = computeMemberBilling(m, db.settings);
-                          const active = b.paidMonths.includes(reportMonth);
-                          return (
-                            <tr key={m.id}>
-                              <td className="p-3.5 font-bold">{m.name}<div className="text-[10px] font-normal text-slate-400">{m.phone}</div></td>
-                              <td className="p-3.5 text-slate-600">{m.joinDate}</td>
-                              <td className="p-3.5"><span className={`px-2 py-0.5 rounded-full font-bold ${active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{active ? "YES" : "NO"}</span></td>
-                              <td className="p-3.5 text-emerald-700">{b.paidMonths.map(formatMonthLabel).join(", ") || "None"}</td>
-                              <td className="p-3.5 text-purple-700">{(m.ptMonths || []).map(formatMonthLabel).join(", ") || "None"}</td>
-                              <td className="p-3.5 text-rose-600">{b.skippedMonths.map(formatMonthLabel).join(", ") || "None"}</td>
-                              <td className="p-3.5 text-right font-bold">₹{b.totalPaid.toLocaleString("en-IN")}</td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
+                <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[820px] text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b text-[11px] uppercase text-slate-500">
+                        <th className="p-3.5">Member</th><th className="p-3.5">Joined</th><th className="p-3.5">Active {formatMonthLabel(reportMonth)}</th><th className="p-3.5">Paid Months</th><th className="p-3.5">PT Months</th><th className="p-3.5">Skipped</th><th className="p-3.5 text-right">Total Paid</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {db.members.map(m => {
+                        const b = computeMemberBilling(m, db.settings);
+                        const active = b.paidMonths.includes(reportMonth);
+                        return (
+                          <tr key={m.id}>
+                            <td className="p-3.5 font-bold">{m.name}<div className="text-[10px] font-normal text-slate-400">{m.phone}</div></td>
+                            <td className="p-3.5">{m.joinDate}</td>
+                            <td className="p-3.5"><span className={`px-2 py-0.5 rounded-full font-bold ${active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{active ? "YES" : "NO"}</span></td>
+                            <td className="p-3.5 text-emerald-700">{b.paidMonths.map(formatMonthLabel).join(", ") || "None"}</td>
+                            <td className="p-3.5 text-purple-700">{(m.ptMonths || []).map(formatMonthLabel).join(", ") || "None"}</td>
+                            <td className="p-3.5 text-rose-600">{b.skippedMonths.map(formatMonthLabel).join(", ") || "None"}</td>
+                            <td className="p-3.5 text-right font-bold">₹{b.totalPaid.toLocaleString("en-IN")}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             )}
 
-            {/* SETTINGS TAB: WHITE-LABEL PRICING + QR UPLOAD + WHATSAPP BRIDGE TOGGLE */}
             {activeTab === "settings" && (
               <form onSubmit={handleSaveSettings} className="max-w-3xl space-y-6 fade-in">
-                {/* 1. Multi-Gym Custom Pricing */}
-                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-indian-rupee-sign text-indigo-600 mr-2"></i>Gym Branding & Custom Fee Rates</h2>
-                  <p className="text-xs text-slate-500">Every gym can set its own joining fee, recurring monthly fee, and Personal Training (PT) add-on fee.</p>
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+                  <h2 className="text-lg font-bold">Gym Branding & Fee Rates</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Gym Name</label>
-                      <input type="text" value={settingsForm.gymName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, gymName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Reminder Days Prior</label>
-                      <input type="number" value={settingsForm.reminderDaysPrior || "3"} onChange={(e) => setSettingsForm({ ...settingsForm, reminderDaysPrior: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">1st Month Joining Fee (₹)</label>
-                      <input type="number" value={settingsForm.firstMonthFee || "2000"} onChange={(e) => setSettingsForm({ ...settingsForm, firstMonthFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">2nd Month Onwards Fee (₹)</label>
-                      <input type="number" value={settingsForm.monthlyFee || "1000"} onChange={(e) => setSettingsForm({ ...settingsForm, monthlyFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="text-xs font-bold text-purple-700 block mb-1">Monthly Personal Training (PT) Add-on Fee (₹)</label>
-                      <input type="number" value={settingsForm.ptMonthlyFee || "3000"} onChange={(e) => setSettingsForm({ ...settingsForm, ptMonthlyFee: e.target.value })} className="w-full border border-purple-300 bg-purple-50/40 rounded-xl px-3.5 py-2.5 text-xs" />
-                      <p className="text-[11px] text-slate-400 mt-1">Example: If Gym is ₹{settingsForm.monthlyFee} and PT is ₹{settingsForm.ptMonthlyFee}, PT clients pay ₹{Number(settingsForm.monthlyFee || 0) + Number(settingsForm.ptMonthlyFee || 0)}/mo. Cancelling PT drops them back to ₹{settingsForm.monthlyFee}/mo.</p>
-                    </div>
+                    <div><label className="text-xs font-bold block mb-1">Gym Name</label><input type="text" value={settingsForm.gymName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, gymName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Reminder Days Prior</label><input type="number" value={settingsForm.reminderDaysPrior || "3"} onChange={(e) => setSettingsForm({ ...settingsForm, reminderDaysPrior: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div><label className="text-xs font-bold block mb-1">1st Month Joining Fee (₹)</label><input type="number" value={settingsForm.firstMonthFee || "2000"} onChange={(e) => setSettingsForm({ ...settingsForm, firstMonthFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div><label className="text-xs font-bold block mb-1">2nd Month Onwards Fee (₹)</label><input type="number" value={settingsForm.monthlyFee || "1000"} onChange={(e) => setSettingsForm({ ...settingsForm, monthlyFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div className="sm:col-span-2"><label className="text-xs font-bold text-purple-700 block mb-1">Monthly PT Add-on Fee (₹)</label><input type="number" value={settingsForm.ptMonthlyFee || "3000"} onChange={(e) => setSettingsForm({ ...settingsForm, ptMonthlyFee: e.target.value })} className="w-full border border-purple-300 bg-purple-50/40 rounded-xl px-3.5 py-2.5 text-xs" /></div>
                   </div>
                 </div>
 
-                {/* 2. Payment UPI ID + Custom QR Upload */}
-                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-qrcode text-indigo-600 mr-2"></i>Payment UPI ID & Custom QR Code</h2>
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+                  <h2 className="text-lg font-bold">Payment UPI ID & QR Upload</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     <div className="space-y-3">
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">Gym UPI ID</label>
-                        <input type="text" value={settingsForm.upiId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, upiId: e.target.value })} placeholder="yourgym@okicici" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">Upload Merchant QR Image (PhonePe / GPay / Paytm)</label>
-                        <input type="file" accept="image/*" onChange={handleQrUpload} className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
-                        <p className="text-[11px] text-slate-400 mt-1">Auto-compressed to fit Google Sheets. Leave empty to auto-generate dynamic UPI QR from UPI ID.</p>
-                      </div>
-                      {settingsForm.paymentQrImage && (
-                        <button type="button" onClick={() => setSettingsForm({ ...settingsForm, paymentQrImage: "" })} className="text-xs font-bold text-rose-600 hover:underline">
-                          <i className="fas fa-trash mr-1"></i> Remove Uploaded QR (Use Dynamic UPI QR)
-                        </button>
-                      )}
+                      <div><label className="text-xs font-bold block mb-1">UPI ID</label><input type="text" value={settingsForm.upiId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, upiId: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                      <div><label className="text-xs font-bold block mb-1">Upload Merchant QR Image</label><input type="file" accept="image/*" onChange={handleQrUpload} className="w-full text-xs" /></div>
+                      {settingsForm.paymentQrImage && <button type="button" onClick={() => setSettingsForm({ ...settingsForm, paymentQrImage: "" })} className="text-xs font-bold text-rose-600">Remove Uploaded QR</button>}
                     </div>
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
-                      <p className="text-[11px] font-bold text-slate-500 mb-2">Client Payment QR Preview</p>
-                      <img
-                        src={settingsForm.paymentQrImage
-                          ? settingsForm.paymentQrImage
-                          : `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`}
-                        alt="QR Preview"
-                        className="w-36 h-36 object-contain mx-auto bg-white p-2 rounded-xl border border-slate-200"
-                      />
+                    <div className="bg-slate-50 border rounded-2xl p-4 text-center">
+                      <img src={settingsForm.paymentQrImage ? settingsForm.paymentQrImage : `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`} alt="QR" className="w-36 h-36 object-contain mx-auto bg-white p-2 rounded-xl border" />
                     </div>
                   </div>
                 </div>
 
-                {/* 3. WhatsApp Mode Toggle (Self-Hosted Node.js Baileys Bridge vs Built-in) */}
-                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="text-lg font-bold text-slate-900"><i className="fab fa-whatsapp text-green-600 mr-2"></i>WhatsApp Automation Mode</h2>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        Toggle ON to send 100% automated reminders via your Self-Hosted Node.js (Baileys) Bridge. Toggle OFF to use the built-in 1-Click WhatsApp + Auto Email mode.
-                      </p>
+                      <h2 className="text-lg font-bold">Self-Hosted Node.js WhatsApp Bridge Toggle</h2>
+                      <p className="text-xs text-slate-500">ON = Auto-send reminders, OTPs & coach alerts via Baileys Bridge. OFF = 1-Click built-in WhatsApp.</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setSettingsForm({ ...settingsForm, enableWaBridge: String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "false" : "true" })}
-                      className={`w-14 h-8 rounded-full transition relative shrink-0 ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-600" : "bg-slate-300"}`}
-                    >
+                    <button type="button" onClick={() => setSettingsForm({ ...settingsForm, enableWaBridge: String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "false" : "true" })} className={`w-14 h-8 rounded-full transition relative shrink-0 ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-600" : "bg-slate-300"}`}>
                       <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "left-7" : "left-1"}`}></span>
                     </button>
                   </div>
-
-                  <div className={`p-3 rounded-xl text-xs font-semibold ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-50 text-green-800 border border-green-200" : "bg-slate-100 text-slate-700"}`}>
-                    {String(settingsForm.enableWaBridge).toLowerCase() === "true"
-                      ? "ACTIVE: Self-Hosted Node.js Baileys Bridge (Automated Background WhatsApp)"
-                      : "ACTIVE: Built-in Mode (1-Click WhatsApp links + Automated Gmail Reminders)"}
-                  </div>
-
                   {String(settingsForm.enableWaBridge).toLowerCase() === "true" && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 fade-in">
-                      <div className="sm:col-span-2">
-                        <label className="text-xs font-bold text-slate-700 block mb-1">Node.js Bridge Endpoint URL</label>
-                        <input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="https://your-wa-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                      </div>
-                      <div>
-                        <label className="text-xs font-bold text-slate-700 block mb-1">Bridge Secret API Key</label>
-                        <input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                      </div>
-                      <div className="flex items-end">
-                        <button type="button" disabled={busy} onClick={handleTestBridge} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl text-xs font-bold">
-                          <i className="fab fa-whatsapp mr-1"></i> Send Test Message to Admin
-                        </button>
-                      </div>
+                      <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Bridge Endpoint URL (/send)</label><input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="https://your-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                      <div><label className="text-xs font-bold block mb-1">Bridge Secret Key</label><input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                      <div className="flex items-end"><button type="button" disabled={busy} onClick={handleTestBridge} className="w-full bg-green-600 text-white py-2.5 rounded-xl text-xs font-bold">Test Bridge</button></div>
                     </div>
                   )}
                 </div>
 
-                {/* 4. Backend & Contacts */}
-                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
-                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-database text-indigo-600 mr-2"></i>Google Sheet, Admin Contacts & AI Key</h2>
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 space-y-4">
+                  <h2 className="text-lg font-bold">Google Sheet & Contacts</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="sm:col-span-2">
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Google Apps Script Web App URL</label>
-                      <input type="url" value={sheetUrlDraft} onChange={(e) => setSheetUrlDraft(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Admin Report Email</label>
-                      <input type="email" value={settingsForm.adminEmail || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminEmail: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Admin WhatsApp (with 91)</label>
-                      <input type="text" value={settingsForm.adminWhatsapp || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminWhatsapp: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
-                    <div className="sm:col-span-2">
-                      <label className="text-xs font-bold text-slate-700 block mb-1">Optional: Free Gemini API Key (For Live AI Coach)</label>
-                      <input type="password" value={settingsForm.geminiApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, geminiApiKey: e.target.value })} placeholder="AIza..." className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
-                    </div>
+                    <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Apps Script Web App URL (/exec)</label><input type="url" value={sheetUrlDraft} onChange={(e) => setSheetUrlDraft(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Admin Email</label><input type="email" value={settingsForm.adminEmail || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminEmail: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Admin WhatsApp (91...)</label><input type="text" value={settingsForm.adminWhatsapp || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminWhatsapp: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
+                    <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Gemini API Key (Optional)</label><input type="password" value={settingsForm.geminiApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, geminiApiKey: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" /></div>
                   </div>
                 </div>
-
-                <button disabled={busy} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-xl text-sm font-bold shadow-lg">
-                  {busy ? "Saving to Google Sheet..." : "Save All Settings"}
-                </button>
+                <button disabled={busy} className="bg-indigo-600 text-white px-8 py-3.5 rounded-xl text-sm font-bold shadow-lg">{busy ? "Saving..." : "Save All Settings"}</button>
               </form>
             )}
           </main>
 
-          {/* MODAL: ADD MEMBER (WITH PT & PAID CHECKPOINTS) */}
           {showAddModal && (
             <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
               <form onSubmit={handleAddMember} className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 fade-in">
-                <div className="flex justify-between items-center">
-                  <h3 className="font-bold text-lg text-slate-900">Add New Member</h3>
-                  <button type="button" onClick={() => setShowAddModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
-                </div>
+                <div className="flex justify-between items-center"><h3 className="font-bold text-lg">Add Member</h3><button type="button" onClick={() => setShowAddModal(false)} className="w-8 h-8 bg-slate-100 rounded-full"><i className="fas fa-times"></i></button></div>
                 <div className="space-y-3">
-                  <input type="text" required placeholder="Full Name" value={newMem.name} onChange={(e) => setNewMem({ ...newMem, name: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
-                  <input type="tel" required placeholder="WhatsApp Number (10 digits)" value={newMem.phone} onChange={(e) => setNewMem({ ...newMem, phone: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
-                  <input type="email" required placeholder="Email Address" value={newMem.email} onChange={(e) => setNewMem({ ...newMem, email: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  <input type="text" required placeholder="Full Name" value={newMem.name} onChange={(e) => setNewMem({ ...newMem, name: e.target.value })} className="w-full border rounded-xl px-3.5 py-2.5 text-sm" />
+                  <input type="tel" required placeholder="WhatsApp Number" value={newMem.phone} onChange={(e) => setNewMem({ ...newMem, phone: e.target.value })} className="w-full border rounded-xl px-3.5 py-2.5 text-sm" />
+                  <input type="email" required placeholder="Email Address" value={newMem.email} onChange={(e) => setNewMem({ ...newMem, email: e.target.value })} className="w-full border rounded-xl px-3.5 py-2.5 text-sm" />
                   <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-500">Join Date</label>
-                      <input type="date" required value={newMem.joinDate} onChange={(e) => setNewMem({ ...newMem, joinDate: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
-                    </div>
-                    <div>
-                      <label className="text-[11px] font-bold text-slate-500">Client PIN</label>
-                      <input type="text" required value={newMem.password} onChange={(e) => setNewMem({ ...newMem, password: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
-                    </div>
+                    <div><label className="text-[11px] font-bold text-slate-500">Join Date</label><input type="date" required value={newMem.joinDate} onChange={(e) => setNewMem({ ...newMem, joinDate: e.target.value })} className="w-full border rounded-xl px-3 py-2 text-xs" /></div>
+                    <div><label className="text-[11px] font-bold text-slate-500">Client PIN</label><input type="text" required value={newMem.password} onChange={(e) => setNewMem({ ...newMem, password: e.target.value })} className="w-full border rounded-xl px-3 py-2 text-xs" /></div>
                   </div>
-                  <label className="flex items-center gap-2 text-xs font-bold text-purple-800 bg-purple-50 p-3 rounded-xl border border-purple-200 cursor-pointer">
-                    <input type="checkbox" checked={newMem.hasPT} onChange={(e) => setNewMem({ ...newMem, hasPT: e.target.checked })} className="w-4 h-4 accent-purple-600" />
-                    Include Personal Training (+₹{db.settings.ptMonthlyFee}/mo)
-                  </label>
-                  <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl border border-emerald-200 cursor-pointer">
-                    <input type="checkbox" checked={newMem.markFirstMonthPaid} onChange={(e) => setNewMem({ ...newMem, markFirstMonthPaid: e.target.checked })} className="w-4 h-4 accent-emerald-600" />
-                    Mark 1st Month Paid (₹{Number(db.settings.firstMonthFee || 2000) + (newMem.hasPT ? Number(db.settings.ptMonthlyFee || 0) : 0)})
-                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-purple-800 bg-purple-50 p-3 rounded-xl border border-purple-200"><input type="checkbox" checked={newMem.hasPT} onChange={(e) => setNewMem({ ...newMem, hasPT: e.target.checked })} className="w-4 h-4 accent-purple-600" /> Include PT (+₹{db.settings.ptMonthlyFee}/mo)</label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl border border-emerald-200"><input type="checkbox" checked={newMem.markFirstMonthPaid} onChange={(e) => setNewMem({ ...newMem, markFirstMonthPaid: e.target.checked })} className="w-4 h-4 accent-emerald-600" /> Mark 1st Month Paid (₹{Number(db.settings.firstMonthFee || 2000) + (newMem.hasPT ? Number(db.settings.ptMonthlyFee || 0) : 0)})</label>
                 </div>
-                <button disabled={busy} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold text-sm">
-                  {busy ? "Writing to Sheet..." : "Add Member"}
-                </button>
+                <button disabled={busy} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold text-sm">{busy ? "Saving..." : "Add Member"}</button>
               </form>
             </div>
           )}
 
-          {/* MODAL: MEMBER PROFILE + PT CHECKPOINT + MONTH BILLING + TRAINER WORKOUT LOGBOOK + NOTES */}
           {selectedMember && (() => {
             const b = computeMemberBilling(selectedMember, db.settings);
             const monthsToDisplay = getMonthRange(b.joinYM, b.nextUnpaidYM);
             const memberLogs = (db.workoutLogs || []).filter(l => String(l.memberId) === String(selectedMember.id));
-
             return (
               <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
                 <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-6 fade-in">
-                  <div className="flex justify-between items-start border-b border-slate-100 pb-4">
-                    <div>
-                      <span className="text-[10px] font-bold uppercase text-indigo-600">{selectedMember.id} • Joined {selectedMember.joinDate}</span>
-                      <h3 className="text-xl font-bold text-slate-900">{selectedMember.name}</h3>
-                      <p className="text-xs text-slate-500">{selectedMember.phone} • {selectedMember.email}</p>
-                    </div>
-                    <button onClick={() => setSelectedMemberId(null)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
+                  <div className="flex justify-between items-start border-b pb-4">
+                    <div><span className="text-[10px] font-bold text-indigo-600">{selectedMember.id} • Joined {selectedMember.joinDate}</span><h3 className="text-xl font-bold">{selectedMember.name}</h3><p className="text-xs text-slate-500">{selectedMember.phone} • {selectedMember.email}</p></div>
+                    <button onClick={() => setSelectedMemberId(null)} className="w-8 h-8 bg-slate-100 rounded-full"><i className="fas fa-times"></i></button>
                   </div>
-
-                  {/* PT Checkpoint Box */}
                   <div className="flex items-center justify-between p-4 rounded-2xl bg-purple-50 border border-purple-200">
-                    <div>
-                      <p className="text-sm font-bold text-purple-950">Personal Training (PT) Checkpoint</p>
-                      <p className="text-xs text-purple-700">
-                        {selectedMember.hasPT
-                          ? `ON: Charged ₹${db.settings.monthlyFee} Gym + ₹${db.settings.ptMonthlyFee} PT = ₹${Number(db.settings.monthlyFee) + Number(db.settings.ptMonthlyFee)}/mo`
-                          : `OFF: Charged Gym Only (₹${db.settings.monthlyFee}/mo)`}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => handleTogglePT(selectedMember.id, !selectedMember.hasPT)}
-                      className={`px-4 py-2 rounded-xl text-xs font-bold transition ${selectedMember.hasPT ? "bg-purple-600 text-white" : "bg-white border border-purple-400 text-purple-700"}`}
-                    >
-                      {selectedMember.hasPT ? "PT Active (Cancel)" : "Enable PT"}
-                    </button>
+                    <div><p className="text-sm font-bold text-purple-950">Personal Training (PT)</p><p className="text-xs text-purple-700">{selectedMember.hasPT ? `ON (+₹${db.settings.ptMonthlyFee}/mo)` : `OFF (Gym Only ₹${db.settings.monthlyFee}/mo)`}</p></div>
+                    <button onClick={() => handleTogglePT(selectedMember.id, !selectedMember.hasPT)} className={`px-4 py-2 rounded-xl text-xs font-bold ${selectedMember.hasPT ? "bg-purple-600 text-white" : "bg-white border border-purple-400 text-purple-700"}`}>{selectedMember.hasPT ? "Cancel PT" : "Enable PT"}</button>
                   </div>
-
-                  {/* Month-by-Month Payment Checkboxes */}
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 mb-1">Month-by-Month Fee Tracker</h4>
-                    <p className="text-xs text-slate-500 mb-3">Tick any month once paid to write to Google Sheets and stop automated reminders.</p>
+                    <h4 className="text-sm font-bold mb-2">Monthly Fee Tracker</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                       {monthsToDisplay.map(ym => {
                         const isPaid = b.paidMonths.includes(ym);
                         const fb = getFeeBreakdownForMonth(selectedMember, ym, db.settings);
                         return (
-                          <label key={ym} className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between ${isPaid ? "bg-emerald-50 border-emerald-400" : "bg-slate-50 border-slate-200"}`}>
-                            <div>
-                              <p className="text-xs font-bold text-slate-900">{formatMonthLabel(ym)}</p>
-                              <p className="text-[10px] text-slate-600">₹{fb.total} {fb.hasPT ? "(+PT)" : "(Gym)"}</p>
-                            </div>
+                          <label key={ym} className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between ${isPaid ? "bg-emerald-50 border-emerald-400" : "bg-slate-50"}`}>
+                            <div><p className="text-xs font-bold">{formatMonthLabel(ym)}</p><p className="text-[10px] text-slate-600">₹{fb.total} {fb.hasPT ? "(+PT)" : ""}</p></div>
                             <input type="checkbox" checked={isPaid} onChange={(e) => handleToggleMonthPaid(selectedMember, ym, e.target.checked, fb.hasPT)} className="w-4 h-4 accent-emerald-600" />
                           </label>
                         );
                       })}
                     </div>
                   </div>
-
-                  {/* Trainer Daily Workout Logbook */}
-                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
-                    <h4 className="text-sm font-bold text-slate-900"><i className="fas fa-dumbbell text-indigo-600 mr-1"></i> Log Today's Workout for {selectedMember.name}</h4>
-                    <form onSubmit={handleTrainerLogWorkout} className="space-y-2.5">
-                      <div className="flex gap-2">
-                        <select value={trainerMuscle} onChange={(e) => setTrainerMuscle(e.target.value)} className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
-                          {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
-                        </select>
-                        <input
-                          type="text"
-                          value={trainerLogNotes}
-                          onChange={(e) => setTrainerLogNotes(e.target.value)}
-                          placeholder="Exercises, weights, reps (e.g. Bench 60kg 4x10)..."
-                          className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs"
-                        />
-                        <button disabled={busy} className="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold">Log</button>
-                      </div>
+                  <div className="bg-slate-50 rounded-2xl p-4 border space-y-3">
+                    <h4 className="text-sm font-bold">Trainer Workout Logbook</h4>
+                    <form onSubmit={handleTrainerLogWorkout} className="flex flex-wrap gap-2">
+                      <select value={trainerMuscle} onChange={(e) => setTrainerMuscle(e.target.value)} className="bg-white border rounded-xl px-3 py-2 text-xs font-bold">{MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}</select>
+                      <input type="text" value={trainerLogNotes} onChange={(e) => setTrainerLogNotes(e.target.value)} placeholder="Exercises, weights, reps..." className="flex-1 bg-white border rounded-xl px-3 py-2 text-xs" />
+                      <button disabled={busy} className="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold">Log</button>
                     </form>
                     <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                      {memberLogs.length === 0 ? (
-                        <p className="text-xs text-slate-400">No workouts logged for this client yet.</p>
-                      ) : (
-                        memberLogs.slice(0, 6).map(l => (
-                          <div key={l.logId} className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between gap-2">
-                            <div>
-                              <span className="font-bold text-indigo-700">{l.muscleGroup}:</span> <span className="text-slate-700">{l.notes}</span>
-                              <span className="text-[10px] text-slate-400 ml-1">({l.loggedBy})</span>
-                            </div>
-                            <span className="text-[10px] text-slate-400 whitespace-nowrap">{l.date}</span>
-                          </div>
-                        ))
-                      )}
+                      {memberLogs.slice(0, 6).map(l => (
+                        <div key={l.logId} className="bg-white p-2.5 rounded-xl border text-xs flex justify-between gap-2">
+                          <div><span className="font-bold text-indigo-700">{l.muscleGroup}:</span> {l.notes} <span className="text-[10px] text-slate-400">({l.loggedBy})</span></div>
+                          <span className="text-[10px] text-slate-400">{l.date}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
-
-                  {/* Coach Notes */}
                   <div>
-                    <h4 className="text-sm font-bold text-slate-900 mb-2">Coach Notes (Visible on Client Home Screen)</h4>
+                    <h4 className="text-sm font-bold mb-2">Coach Notes</h4>
                     <form onSubmit={handleAddCoachNote} className="flex gap-2 mb-3">
-                      <input type="text" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Write diet/form instructions..." className="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                      <input type="text" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Write instructions for client..." className="flex-1 border rounded-xl px-3.5 py-2.5 text-xs" />
                       <button disabled={busy} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold">Post</button>
                     </form>
                     <div className="space-y-2 max-h-32 overflow-y-auto">
                       {(selectedMember.coachNotes || []).map(n => (
-                        <div key={n.id} className="p-2.5 bg-indigo-50 border border-indigo-100 rounded-xl text-xs">
-                          <p className="text-slate-800">{n.text}</p>
-                          <p className="text-[10px] text-indigo-500 mt-0.5">{n.author} • {n.date}</p>
-                        </div>
+                        <div key={n.id} className="p-2.5 bg-indigo-50 border border-indigo-100 rounded-xl text-xs"><p>{n.text}</p><p className="text-[10px] text-indigo-500 mt-0.5">{n.author} • {n.date}</p></div>
                       ))}
                     </div>
                   </div>
@@ -1762,15 +1416,16 @@
     }
 
     // =========================================================================
-    // ROOT APP (GOOGLE SHEETS LIVE SYNC + COMPLETE LOCAL FALLBACK)
+    // ROOT APP (SMART ERROR DIAGNOSTICS + 60s AUTO-SYNC FOR LIVE ALERTS)
     // =========================================================================
     function App() {
-      const [scriptUrl, setScriptUrl] = useState(() => localStorage.getItem("fitsphere_script_url") || DEFAULT_SCRIPT_URL);
+      const [scriptUrl, setScriptUrl] = useState(() => {
+        const saved = localStorage.getItem("fitsphere_script_url");
+        return saved !== null ? saved : DEFAULT_SCRIPT_URL;
+      });
       const [db, setDb] = useState(() => {
-        try {
-          const cached = localStorage.getItem("fitsphere_local_db");
-          return cached ? JSON.parse(cached) : LOCAL_SEED_DB;
-        } catch { return LOCAL_SEED_DB; }
+        try { const c = localStorage.getItem("fitsphere_local_db"); return c ? JSON.parse(c) : LOCAL_SEED_DB; }
+        catch { return LOCAL_SEED_DB; }
       });
       const [session, setSession] = useState(() => {
         try { return JSON.parse(localStorage.getItem("fitsphere_session")); } catch { return null; }
@@ -1779,7 +1434,7 @@
 
       const notify = (msg, type = "info") => {
         setToast({ msg, type });
-        setTimeout(() => setToast(null), 3800);
+        setTimeout(() => setToast(null), 4200);
       };
 
       const handleSetScriptUrl = (url) => {
@@ -1793,16 +1448,25 @@
         localStorage.setItem("fitsphere_local_db", JSON.stringify(newData));
       };
 
+      // Sync on load + poll every 60s so mobile users receive live Coach Unavailable alerts
       useEffect(() => {
         if (!scriptUrl) return;
-        fetch(`${scriptUrl}?action=getAllData`)
-          .then(r => r.json())
-          .then(res => { if (res.ok && res.data) syncDb(res.data); })
-          .catch(() => {});
+        const fetchLive = () => {
+          fetch(`${scriptUrl}?action=getAllData`, { redirect: "follow" })
+            .then(r => r.json())
+            .then(res => { if (res.ok && res.data) syncDb(res.data); })
+            .catch(() => {});
+        };
+        fetchLive();
+        const timer = setInterval(fetchLive, 60000);
+        return () => clearInterval(timer);
       }, [scriptUrl]);
 
       const apiCall = async (action, payload = {}) => {
         if (scriptUrl) {
+          if (!scriptUrl.endsWith("/exec")) {
+            return { ok: false, error: "Web App URL must end with /exec (click Sheet URL → Clear or fix it)." };
+          }
           try {
             const resp = await fetch(scriptUrl, {
               method: "POST",
@@ -1810,15 +1474,19 @@
               headers: { "Content-Type": "text/plain;charset=utf-8" },
               body: JSON.stringify({ action, ...payload })
             });
-            return await resp.json();
+            const text = await resp.text();
+            try {
+              return JSON.parse(text);
+            } catch {
+              return { ok: false, error: "Google returned HTML instead of JSON. Redeploy Web App with 'Who has access: Anyone' & run setupDatabase()." };
+            }
           } catch {
-            return { ok: false, error: "Could not reach Google Sheets Web App URL. Verify 'Who has access: Anyone'." };
+            return { ok: false, error: "Network/CORS error. Open Sheet URL → click Test, and ensure Web App access is 'Anyone'." };
           }
         }
 
-        // Complete Local Fallback Engine
+        // Complete Local Mode Engine (works with zero Sheet URL)
         const nextDb = JSON.parse(JSON.stringify(db));
-
         if (action === "adminLogin") {
           const u = String(payload.username || "").trim().toLowerCase();
           if ((u === "admin@fitgym.com" || u === "dodge.kunal@gmail.com") && payload.password === "Fitgym@2026") {
@@ -1844,11 +1512,17 @@
           nextDb.members.push(mem);
           return { ok: true, member: mem, data: nextDb };
         }
+        if (action === "updateCoachAvailability") {
+          nextDb.settings.coachAvailable = String(Boolean(payload.available));
+          nextDb.settings.coachUnavailableDate = payload.available ? "" : (payload.date || todayISO());
+          nextDb.settings.coachAlertMessage = payload.available ? "" : (payload.message || "");
+          nextDb.settings.coachAlertUpdatedAt = new Date().toISOString();
+          return { ok: true, summary: payload.available ? "Coach marked Available." : "In-app alert active (Connect Sheet URL for automated Email/WA).", data: nextDb };
+        }
         if (action === "toggleMemberPT") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
           if (m) {
-            m.hasPT = Boolean(payload.hasPT);
-            m.ptMonths = m.ptMonths || [];
+            m.hasPT = Boolean(payload.hasPT); m.ptMonths = m.ptMonths || [];
             const cur = currentYearMonth();
             if (m.hasPT && !m.paidMonths.includes(cur) && !m.ptMonths.includes(cur)) m.ptMonths.push(cur);
             if (!m.hasPT) m.ptMonths = m.ptMonths.filter(ym => m.paidMonths.includes(ym));
@@ -1867,30 +1541,21 @@
               if (!m.paidMonths.includes(payload.billingMonth)) m.paidMonths.push(payload.billingMonth);
               if (payload.includePT && !m.ptMonths.includes(payload.billingMonth)) m.ptMonths.push(payload.billingMonth);
               if (payload.includePT === false) m.ptMonths = m.ptMonths.filter(x => x !== payload.billingMonth);
-            } else {
-              m.paidMonths = m.paidMonths.filter(x => x !== payload.billingMonth);
-            }
-            m.paidMonths.sort();
-            m.ptMonths.sort();
+            } else m.paidMonths = m.paidMonths.filter(x => x !== payload.billingMonth);
+            m.paidMonths.sort(); m.ptMonths.sort();
           }
           return { ok: true, data: nextDb };
         }
         if (action === "addCoachNote") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
-          if (m) {
-            m.coachNotes = m.coachNotes || [];
-            m.coachNotes.unshift({ id: "N-" + Date.now(), text: payload.text, author: payload.author || "Coach", date: new Date().toLocaleDateString("en-IN") });
-          }
+          if (m) { m.coachNotes = m.coachNotes || []; m.coachNotes.unshift({ id: "N-" + Date.now(), text: payload.text, author: payload.author || "Coach", date: new Date().toLocaleDateString("en-IN") }); }
           return { ok: true, data: nextDb };
         }
         if (action === "logWorkout") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
           if (m) { m.lastWorkoutMuscle = payload.muscleGroup; m.lastWorkoutDate = todayISO(); }
           nextDb.workoutLogs = nextDb.workoutLogs || [];
-          nextDb.workoutLogs.unshift({
-            logId: "LOG-" + Date.now(), memberId: payload.memberId, date: todayISO(),
-            muscleGroup: payload.muscleGroup, notes: payload.notes || "", loggedBy: payload.loggedBy || "Client"
-          });
+          nextDb.workoutLogs.unshift({ logId: "LOG-" + Date.now(), memberId: payload.memberId, date: todayISO(), muscleGroup: payload.muscleGroup, notes: payload.notes || "", loggedBy: payload.loggedBy || "Client" });
           return { ok: true, data: nextDb };
         }
         if (action === "saveWeeklySchedule") {
@@ -1910,7 +1575,7 @@
           nextDb.settings = { ...nextDb.settings, ...payload.settings };
           return { ok: true, data: nextDb };
         }
-        return { ok: false, error: "Link your Google Sheets Web App URL first to run email/WhatsApp triggers." };
+        return { ok: false, error: "Link your Google Sheets /exec URL first to run email/WhatsApp triggers." };
       };
 
       const handleLoginSuccess = (role, user, freshData) => {
@@ -1925,18 +1590,15 @@
         localStorage.removeItem("fitsphere_session");
       };
 
-      const currentMember = session?.role === "member"
-        ? db.members.find(m => m.id === session.userId) || session.user
-        : null;
+      const currentMember = session?.role === "member" ? db.members.find(m => m.id === session.userId) || session.user : null;
 
       return (
         <>
           {toast && (
-            <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl text-white fade-in ${
-              toast.type === "error" ? "bg-rose-600" : toast.type === "success" ? "bg-emerald-600" : "bg-slate-900"
-            }`}>{toast.msg}</div>
+            <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl text-white fade-in max-w-md text-center ${toast.type === "error" ? "bg-rose-600" : toast.type === "success" ? "bg-emerald-600" : "bg-slate-900"}`}>
+              {toast.msg}
+            </div>
           )}
-
           {!session ? (
             <AuthScreen scriptUrl={scriptUrl} onSetScriptUrl={handleSetScriptUrl} onLoginSuccess={handleLoginSuccess} apiCall={apiCall} notify={notify} />
           ) : session.role === "admin" ? (
