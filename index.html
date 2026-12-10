@@ -1,830 +1,1954 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FitSphere - Gym & Management App</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- FontAwesome Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <!-- React & ReactDOM -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    
-    <!-- Babel (Translates JSX to JS in the browser) -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FitSphere — Smart Gym & Management OS</title>
 
-    <style>
-        /* Hide scrollbar for clean UI */
-        .scrollbar-hide::-webkit-scrollbar { display: none; }
-        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
-        /* Smooth transitions */
-        .fade-in { animation: fadeIn 0.3s ease-in-out; }
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    </style>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
 </head>
-<body class="bg-gray-200">
-    <div id="root"></div>
+<body class="bg-slate-100 text-slate-900 antialiased">
+  <div id="root"></div>
 
-    <script type="text/babel">
-        const { useState, useEffect } = React;
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
 
-        // --- MOCK DATA (Localized to Indian context) ---
-        const INITIAL_CLASSES = [
-            { id: 1, name: 'HIIT Burn', time: '06:00 AM', duration: '50 Min', spots: 5, totalSpots: 30, instructor: 'Rahul M.', type: 'Cardio', color: 'bg-orange-500' },
-            { id: 2, name: 'Power Lifting', time: '07:00 AM', duration: '60 Min', spots: 0, totalSpots: 20, instructor: 'Priya S.', type: 'Strength', color: 'bg-purple-500' },
-            { id: 3, name: 'Vinyasa Yoga', time: '08:30 AM', duration: '45 Min', spots: 12, totalSpots: 40, instructor: 'Neha R.', type: 'Flexibility', color: 'bg-teal-500' },
-            { id: 4, name: 'Core Crusher', time: '05:30 PM', duration: '45 Min', spots: 8, totalSpots: 25, instructor: 'Vikram T.', type: 'Strength', color: 'bg-red-500' },
-            { id: 5, name: 'Zumba Fiesta', time: '07:00 PM', duration: '60 Min', spots: 15, totalSpots: 50, instructor: 'Anjali G.', type: 'Dance', color: 'bg-pink-500' },
-        ];
+    // =========================================================================
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    // =========================================================================
+    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOQdhWk6UlhVWdeE3B6EVrEjs12CrRn-H_P8R_GtEhwwOKXU7ZXWkumv6VA8dr2kxYZA/exec";
 
-        const MOCK_MEMBERS = [
-            { id: 'M001', name: 'Amit Kumar', plan: 'Pro Annual', expiry: '2026-12-01', status: 'Active', visits: 142 },
-            { id: 'M002', name: 'Sneha Sharma', plan: 'Basic Monthly', expiry: '2026-05-10', status: 'Expiring Soon', visits: 12 },
-            { id: 'M003', name: 'Rohan Patel', plan: 'Elite 6-Month', expiry: '2026-08-15', status: 'Active', visits: 67 },
-            { id: 'M004', name: 'Kavya Singh', plan: 'Pro Annual', expiry: '2026-01-20', status: 'Expired', visits: 230 },
-        ];
+    // =========================================================================
+    // WORKOUT SPLITS & SMART NEXT-DAY ROTATION
+    // =========================================================================
+    const WORKOUT_SPLITS = {
+      "Chest": {
+        next: "Back", color: "bg-orange-500", icon: "fa-dumbbell",
+        exercises: ["Flat Barbell Bench Press 4x10", "Incline Dumbbell Press 3x12", "Cable Chest Flyes 3x15", "Push-Ups / Dips 3xMax"]
+      },
+      "Back": {
+        next: "Legs", color: "bg-indigo-600", icon: "fa-person-running",
+        exercises: ["Lat Pulldown / Pull-Ups 4x10", "Bent-Over Barbell Row 4x10", "Seated Cable Row 3x12", "Face Pulls 3x15"]
+      },
+      "Legs": {
+        next: "Shoulders", color: "bg-purple-600", icon: "fa-fire",
+        exercises: ["Barbell Back Squats 4x10", "Romanian Deadlifts 3x10", "Leg Press 3x12", "Calf Raises & Lunges 3x15"]
+      },
+      "Shoulders": {
+        next: "Arms & Core", color: "bg-teal-600", icon: "fa-bolt",
+        exercises: ["Overhead Dumbbell Press 4x10", "Lateral Raises 4x15", "Rear Delt Flyes 3x15", "Dumbbell Shrugs 3x12"]
+      },
+      "Arms & Core": {
+        next: "Cardio & Mobility", color: "bg-rose-600", icon: "fa-hand-fist",
+        exercises: ["Barbell Bicep Curls 3x12", "Hammer Curls 3x12", "Tricep Rope Pushdowns 3x15", "Hanging Leg Raises & Plank 3 sets"]
+      },
+      "Cardio & Mobility": {
+        next: "Chest", color: "bg-emerald-600", icon: "fa-heart-pulse",
+        exercises: ["20 min Incline Walk / Cycling", "10 min Rowing or Jump Rope", "10 min Full-Body Mobility"]
+      },
+      "Full Body": {
+        next: "Rest & Recovery", color: "bg-cyan-600", icon: "fa-bolt-lightning",
+        exercises: ["Squats 3x10", "Bench Press 3x10", "Lat Pulldown 3x12", "Plank 3x60s"]
+      },
+      "Rest & Recovery": {
+        next: "Chest", color: "bg-slate-600", icon: "fa-bed",
+        exercises: ["Light 20-min outdoor walk", "3-4L water & protein target", "8 hours quality sleep"]
+      }
+    };
+    const MUSCLE_OPTIONS = Object.keys(WORKOUT_SPLITS);
+    const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-        function App() {
-            const [viewRole, setViewRole] = useState('user'); // 'user' | 'admin'
-            
-            // App State
-            const [isAuthenticated, setIsAuthenticated] = useState(false); 
-            const [activeTab, setActiveTab] = useState('home');
-            const [classes, setClasses] = useState(INITIAL_CLASSES);
-            const [bookedClasses, setBookedClasses] = useState([1]); 
-            const [showPaymentModal, setShowPaymentModal] = useState(false);
-            
-            // Admin Mobile Menu State
-            const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+    // =========================================================================
+    // BILLING, PT & DATE HELPERS
+    // =========================================================================
+    const todayISO = () => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
+    const currentYearMonth = () => todayISO().substring(0, 7);
 
-            // AI Chat State
-            const [chatMessages, setChatMessages] = useState([
-                { role: 'ai', text: 'Namaste! I am your FitSphere AI coach. How can we crush your goals today?' }
-            ]);
-            const [chatInput, setChatInput] = useState('');
-            const [isAiTyping, setIsAiTyping] = useState(false);
+    const getMonthRange = (startYM, endYM) => {
+      const list = [];
+      if (!startYM || !endYM || startYM > endYM) return list;
+      let [y, m] = startYM.split("-").map(Number);
+      const [ey, em] = endYM.split("-").map(Number);
+      while (y < ey || (y === ey && m <= em)) {
+        list.push(`${y}-${String(m).padStart(2, "0")}`);
+        m++;
+        if (m > 12) { m = 1; y++; }
+      }
+      return list;
+    };
 
-            // Handlers
-            const handleBookClass = (classId) => {
-                const isCurrentlyBooked = bookedClasses.includes(classId);
-                const targetClass = classes.find(c => c.id === classId);
+    const formatMonthLabel = (ym) => {
+      if (!ym) return "";
+      const [y, m] = ym.split("-").map(Number);
+      return new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+    };
 
-                if (isCurrentlyBooked) {
-                    setBookedClasses(prev => prev.filter(id => id !== classId));
-                    setClasses(prev => prev.map(c => c.id === classId ? { ...c, spots: c.spots + 1 } : c));
-                } else if (targetClass && targetClass.spots > 0) {
-                    setBookedClasses(prev => [...prev, classId]);
-                    setClasses(prev => prev.map(c => c.id === classId ? { ...c, spots: c.spots - 1 } : c));
-                }
-            };
+    const getDueDateForMonth = (joinDateStr, ym) => {
+      const joinDay = Number((joinDateStr || todayISO()).split("-")[2] || 1);
+      const [y, m] = ym.split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      return new Date(y, m - 1, Math.min(joinDay, lastDay));
+    };
 
-            const handleSendMessage = async (e) => {
-                e.preventDefault();
-                if (!chatInput.trim()) return;
-                
-                const userInput = chatInput;
-                setChatMessages(prev => [...prev, { role: 'user', text: userInput }]);
-                setChatInput('');
-                setIsAiTyping(true);
+    const formatDDMMYYYY = (d) =>
+      `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 
-                try {
-                    const apiKey = ""; // The execution environment provides the key at runtime
-                    
-                    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            contents: [{ parts: [{ text: userInput }] }],
-                            systemInstruction: { 
-                                parts: [{ text: "You are an energetic, helpful AI fitness coach for FitSphere gym in India. Keep answers concise, motivating, and culturally relevant to India (e.g., mention Indian diets like Dal, Paneer, etc. when asked about food). Keep responses under 3 sentences. Do not use markdown." }] 
-                            }
-                        })
-                    });
+    const isPTActiveForMonth = (member, ym) => {
+      const paidMonths = Array.isArray(member.paidMonths) ? member.paidMonths : [];
+      const ptMonths = Array.isArray(member.ptMonths) ? member.ptMonths : [];
+      if (paidMonths.includes(ym)) return ptMonths.includes(ym);
+      return Boolean(member.hasPT) || ptMonths.includes(ym);
+    };
 
-                    const data = await response.json();
-                    
-                    if (data.candidates && data.candidates.length > 0) {
-                        const aiResponse = data.candidates[0].content.parts[0].text;
-                        setChatMessages(prev => [...prev, { role: 'ai', text: aiResponse }]);
-                    } else {
-                        throw new Error("Invalid response format");
-                    }
-                } catch (error) {
-                    console.error("AI Error:", error);
-                    // Fallback simulated response just in case the API call fails
-                    let fallbackResponse = "Keep pushing! Make sure to stay hydrated during your workout.";
-                    if (userInput.toLowerCase().includes('diet')) fallbackResponse = "For muscle gain, aim for high protein. Try adding paneer, dal, soya chunks, or chicken to your daily meals!";
-                    setChatMessages(prev => [...prev, { role: 'ai', text: fallbackResponse }]);
-                } finally {
-                    setIsAiTyping(false);
-                }
-            };
+    const getFeeBreakdownForMonth = (member, ym, settings) => {
+      const firstMonth = (member.joinDate || todayISO()).substring(0, 7);
+      const isFirst = ym === firstMonth;
+      const baseFee = isFirst ? Number(settings.firstMonthFee || 2000) : Number(settings.monthlyFee || 1000);
+      const hasPT = isPTActiveForMonth(member, ym);
+      const ptFee = hasPT ? Number(settings.ptMonthlyFee || 0) : 0;
+      return { isFirst, baseFee, hasPT, ptFee, total: baseFee + ptFee };
+    };
 
-            // ================= LOGIN & REGISTRATION =================
-            // Using functions returning JSX to prevent re-mounting and losing input focus
-            const [loginStep, setLoginStep] = useState('phone'); 
-            const [phoneNumber, setPhoneNumber] = useState('');
+    const computeMemberBilling = (member, settings) => {
+      const now = new Date();
+      const todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const joinYM = (member.joinDate || todayISO()).substring(0, 7);
+      const curYM = currentYearMonth();
+      const paidMonths = Array.isArray(member.paidMonths) ? member.paidMonths : [];
 
-            const renderLoginScreen = () => {
-                return (
-                    <div className="h-full w-full bg-gray-900 flex flex-col items-center justify-center p-6 text-white fade-in relative overflow-hidden">
-                        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-64 h-64 rounded-full bg-indigo-600 opacity-20 blur-3xl"></div>
-                        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-64 h-64 rounded-full bg-pink-600 opacity-20 blur-3xl"></div>
-                        
-                        <div className="z-10 w-full max-w-sm">
-                            <div className="text-center mb-10">
-                                <div className="w-20 h-20 bg-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-500/50">
-                                    <i className="fas fa-dumbbell text-4xl text-white"></i>
-                                </div>
-                                <h1 className="text-3xl font-bold tracking-wide">FitSphere</h1>
-                                <p className="text-gray-400 mt-2 text-sm">Your fitness journey begins here</p>
-                            </div>
+      const allToCurrent = getMonthRange(joinYM, curYM);
+      const skippedMonths = allToCurrent.filter(ym => {
+        if (paidMonths.includes(ym)) return false;
+        return getDueDateForMonth(member.joinDate, ym) < todayMidnight;
+      });
 
-                            {loginStep === 'phone' ? (
-                                <div className="space-y-5 fade-in">
-                                    <div>
-                                        <label className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-2 block">Mobile Number</label>
-                                        <div className="flex bg-gray-800 rounded-xl border border-gray-700 overflow-hidden focus-within:border-indigo-500 transition">
-                                            <span className="px-4 py-3 bg-gray-800 text-gray-400 border-r border-gray-700 font-medium">+91</span>
-                                            <input 
-                                                type="tel" 
-                                                className="flex-1 bg-transparent px-4 py-3 text-white outline-none w-full" 
-                                                placeholder="Enter 10-digit number"
-                                                value={phoneNumber}
-                                                onChange={(e) => setPhoneNumber(e.target.value)}
-                                            />
-                                        </div>
-                                    </div>
-                                    <button 
-                                        onClick={() => setLoginStep('otp')} 
-                                        className="w-full bg-indigo-600 hover:bg-indigo-700 py-3.5 rounded-xl font-bold transition shadow-lg shadow-indigo-600/30"
-                                    >
-                                        Get OTP
-                                    </button>
+      let nextUnpaidYM = curYM;
+      const curDue = getDueDateForMonth(member.joinDate, curYM);
+      if (paidMonths.includes(curYM)) {
+        const nextD = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        nextUnpaidYM = `${nextD.getFullYear()}-${String(nextD.getMonth() + 1).padStart(2, "0")}`;
+      }
+      const nextDueDate = getDueDateForMonth(member.joinDate, nextUnpaidYM);
+      const daysUntilDue = Math.round((nextDueDate - todayMidnight) / (1000 * 60 * 60 * 24));
+      const isCurrentCyclePaid = paidMonths.includes(curYM);
+      const nextBreakdown = getFeeBreakdownForMonth(member, nextUnpaidYM, settings);
 
-                                    <div className="relative flex items-center py-4">
-                                        <div className="flex-grow border-t border-gray-700"></div>
-                                        <span className="flex-shrink-0 mx-4 text-gray-500 text-xs uppercase tracking-wider">Or</span>
-                                        <div className="flex-grow border-t border-gray-700"></div>
-                                    </div>
+      let totalPaid = 0;
+      paidMonths.forEach(ym => { totalPaid += getFeeBreakdownForMonth(member, ym, settings).total; });
 
-                                    <button 
-                                        onClick={() => setIsAuthenticated(true)} 
-                                        className="w-full bg-white text-gray-900 hover:bg-gray-100 py-3.5 rounded-xl font-bold transition flex items-center justify-center gap-3"
-                                    >
-                                        <img src="https://cdn1.iconfinder.com/data/icons/google-s-logo/150/Google_Icons-09-512.png" alt="Google" className="w-5 h-5" />
-                                        Continue with Google
-                                    </button>
-                                </div>
-                            ) : (
-                                <div className="space-y-5 fade-in text-center">
-                                    <p className="text-sm text-gray-400 mb-6">We've sent a 4-digit code to<br/><strong className="text-white">+91 {phoneNumber || '9876543210'}</strong></p>
-                                    
-                                    <div className="flex gap-3 justify-center mb-6">
-                                        {[1, 2, 3, 4].map(i => (
-                                            <input 
-                                                key={i} 
-                                                type="text" 
-                                                maxLength="1" 
-                                                className="w-14 h-14 bg-gray-800 border border-gray-700 rounded-xl text-center text-2xl font-bold text-white outline-none focus:border-indigo-500 focus:bg-gray-700 transition" 
-                                            />
-                                        ))}
-                                    </div>
+      let paymentBadge = "Active";
+      if (!isCurrentCyclePaid && curDue < todayMidnight) paymentBadge = "Overdue";
+      else if (!isCurrentCyclePaid && daysUntilDue <= Number(settings.reminderDaysPrior || 3)) paymentBadge = "Due Soon";
+      else if (isCurrentCyclePaid) paymentBadge = "Paid";
 
-                                    <button 
-                                        onClick={() => setIsAuthenticated(true)} 
-                                        className="w-full bg-indigo-600 hover:bg-indigo-700 py-3.5 rounded-xl font-bold transition shadow-lg shadow-indigo-600/30"
-                                    >
-                                        Verify & Login
-                                    </button>
-                                    
-                                    <button 
-                                        onClick={() => setLoginStep('phone')} 
-                                        className="text-gray-400 hover:text-white text-sm mt-4 inline-block"
-                                    >
-                                        <i className="fas fa-arrow-left mr-1"></i> Change Number
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                );
-            };
+      return {
+        joinYM, curYM, paidMonths, skippedMonths,
+        nextUnpaidYM, nextDueDate, nextDueStr: formatDDMMYYYY(nextDueDate),
+        daysUntilDue, isCurrentCyclePaid,
+        nextFee: nextBreakdown.total, nextBreakdown,
+        totalPaid, paymentBadge
+      };
+    };
 
-            // ================= PAYMENT MODAL =================
-            const [payStep, setPayStep] = useState('select'); 
-            const renderPaymentModal = () => {
-                return (
-                    <div className="fixed inset-0 bg-black/60 z-[100] flex items-end sm:items-center justify-center sm:p-4 backdrop-blur-sm fade-in">
-                        <div className="bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden shadow-2xl">
-                            {payStep === 'select' && (
-                                <div className="p-6">
-                                    <div className="flex justify-between items-center mb-6">
-                                        <h3 className="text-xl font-bold text-gray-900">Choose Membership</h3>
-                                        <button onClick={() => setShowPaymentModal(false)} className="text-gray-400 hover:text-gray-600 w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center">
-                                            <i className="fas fa-times"></i>
-                                        </button>
-                                    </div>
-                                    <div className="space-y-4 mb-8">
-                                        <div className="border-2 border-indigo-600 bg-indigo-50 rounded-2xl p-4 cursor-pointer relative shadow-sm">
-                                            <div className="absolute -top-3 right-4 bg-indigo-600 text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">Most Popular</div>
-                                            <div className="flex justify-between items-center">
-                                                <div>
-                                                    <h4 className="font-bold text-gray-900 text-lg">Pro Elite</h4>
-                                                    <p className="text-xs text-indigo-600 font-semibold mt-0.5">6 Months Access</p>
-                                                </div>
-                                                <div className="text-right">
-                                                    <h4 className="font-bold text-indigo-600 text-xl">₹14,999</h4>
-                                                    <p className="text-xs text-gray-400 line-through">₹18,000</p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div className="border border-gray-200 rounded-2xl p-4 cursor-pointer hover:border-indigo-300 transition">
-                                            <div className="flex justify-between items-center">
-                                                <div>
-                                                    <h4 className="font-bold text-gray-900">Basic Flex</h4>
-                                                    <p className="text-xs text-gray-500 mt-0.5">1 Month Access</p>
-                                                </div>
-                                                <h4 className="font-bold text-gray-900 text-lg">₹2,999</h4>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    
-                                    <p className="text-xs text-gray-400 text-center mb-3"><i className="fas fa-lock mr-1"></i> Secured by FitSphere Payments</p>
-                                    <button 
-                                        onClick={() => { setPayStep('processing'); setTimeout(() => setPayStep('success'), 2500); }} 
-                                        className="w-full bg-gray-900 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-800 transition shadow-lg"
-                                    >
-                                        Pay via UPI / Card <i className="fas fa-arrow-right"></i>
-                                    </button>
-                                </div>
-                            )}
+    const computeWorkoutRecommendation = (member) => {
+      const todayIdx = new Date().getDay();
+      const tomorrowIdx = (todayIdx + 1) % 7;
+      const todayDay = WEEKDAYS[todayIdx];
+      const tomorrowDay = WEEKDAYS[tomorrowIdx];
 
-                            {payStep === 'processing' && (
-                                <div className="p-12 text-center flex flex-col items-center">
-                                    <div className="w-16 h-16 border-4 border-indigo-100 border-t-indigo-600 rounded-full animate-spin mb-6"></div>
-                                    <h3 className="text-lg font-bold text-gray-900">Processing Payment...</h3>
-                                    <p className="text-sm text-gray-500 mt-2">Connecting to secure gateway. Please don't close this screen.</p>
-                                </div>
-                            )}
+      if (member.weeklySchedule && member.weeklySchedule[todayDay]) {
+        return {
+          mode: "Custom Weekly Schedule",
+          todayMuscle: member.weeklySchedule[todayDay],
+          tomorrowMuscle: member.weeklySchedule[tomorrowDay] || "Rest & Recovery"
+        };
+      }
 
-                            {payStep === 'success' && (
-                                <div className="p-10 text-center flex flex-col items-center fade-in">
-                                    <div className="w-20 h-20 bg-green-100 text-green-500 rounded-full flex items-center justify-center text-4xl mb-6 shadow-inner">
-                                        <i className="fas fa-check"></i>
-                                    </div>
-                                    <h3 className="text-2xl font-bold text-gray-900">Payment Successful!</h3>
-                                    <p className="text-sm text-gray-500 mt-2 mb-8">Your membership has been instantly activated. Time to sweat!</p>
-                                    <button 
-                                        onClick={() => { setShowPaymentModal(false); setPayStep('select'); }} 
-                                        className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-3.5 rounded-xl font-bold transition shadow-lg shadow-indigo-600/30"
-                                    >
-                                        Let's Go
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                );
-            };
+      const today = todayISO();
+      if (member.lastWorkoutMuscle && WORKOUT_SPLITS[member.lastWorkoutMuscle]) {
+        if (member.lastWorkoutDate === today) {
+          return {
+            mode: "Auto-Suggest (Logged Today)",
+            todayMuscle: member.lastWorkoutMuscle,
+            doneToday: true,
+            tomorrowMuscle: WORKOUT_SPLITS[member.lastWorkoutMuscle].next
+          };
+        }
+        const todayTarget = WORKOUT_SPLITS[member.lastWorkoutMuscle].next;
+        return {
+          mode: "Smart Auto-Suggest",
+          todayMuscle: todayTarget,
+          doneToday: false,
+          tomorrowMuscle: WORKOUT_SPLITS[todayTarget].next
+        };
+      }
+      return { mode: "Smart Auto-Suggest", todayMuscle: "Chest", doneToday: false, tomorrowMuscle: "Back" };
+    };
 
-            // ================= USER MOBILE APP RENDER FUNCTIONS =================
-            const renderUserHome = () => (
-                <div className="p-6 space-y-6 pb-24 h-full overflow-y-auto bg-gray-50 fade-in">
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900">Hi, Rahul! 👋</h1>
-                            <p className="text-sm text-gray-500">Ready to sweat today?</p>
-                        </div>
-                        <div className="h-12 w-12 rounded-full bg-indigo-100 flex items-center justify-center border-2 border-indigo-500 overflow-hidden">
-                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Rahul" alt="avatar" />
-                        </div>
-                    </div>
+    // Compress uploaded QR image cleanly so it always fits inside a Google Sheets cell (<30KB)
+    const compressQrImage = (file) => new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 340;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
 
-                    <div className="bg-gradient-to-r from-gray-900 to-indigo-900 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden">
-                        <div className="absolute top-0 right-0 -mr-8 -mt-8 w-32 h-32 rounded-full bg-white opacity-5"></div>
-                        <div className="flex justify-between items-start mb-6 relative z-10">
-                            <div>
-                                <p className="text-indigo-200 text-sm font-medium tracking-wider uppercase mb-1">Membership</p>
-                                <h2 className="text-2xl font-bold">Pro Elite</h2>
-                            </div>
-                            <button onClick={() => setShowPaymentModal(true)} className="bg-indigo-500/40 hover:bg-indigo-500/60 px-3 py-1.5 rounded-full border border-indigo-400/50 transition flex items-center gap-1 cursor-pointer backdrop-blur-sm">
-                                <i className="fas fa-bolt text-[10px] text-yellow-400"></i>
-                                <span className="text-xs font-semibold">Renew Plan</span>
-                            </button>
-                        </div>
-                        
-                        <div className="grid grid-cols-3 gap-4 mb-2 relative z-10">
-                            <div className="text-center">
-                                <p className="text-3xl font-bold">12</p>
-                                <p className="text-xs text-indigo-200">Workouts</p>
-                            </div>
-                            <div className="text-center border-l border-r border-indigo-700/50">
-                                <p className="text-3xl font-bold">3</p>
-                                <p className="text-xs text-indigo-200">Streak</p>
-                            </div>
-                            <div className="text-center flex flex-col items-center justify-center">
-                                <button onClick={() => setActiveTab('qr')} className="bg-white text-indigo-900 w-10 h-10 rounded-full hover:scale-105 transition shadow-lg flex items-center justify-center">
-                                    <i className="fas fa-qrcode"></i>
-                                </button>
-                                <p className="text-[10px] mt-1 text-indigo-200 font-medium">Check-in</p>
-                            </div>
-                        </div>
-                    </div>
+    // =========================================================================
+    // INITIAL LOCAL FALLBACK DATA (Before Sheet URL is linked)
+    // =========================================================================
+    const LOCAL_SEED_DB = {
+      settings: {
+        gymName: "FitSphere Gym",
+        firstMonthFee: "2000",
+        monthlyFee: "1000",
+        ptMonthlyFee: "3000",
+        reminderDaysPrior: "3",
+        adminEmail: "dodge.kunal@gmail.com",
+        adminWhatsapp: "919876543210",
+        upiId: "fitgym@upi",
+        paymentQrImage: "",
+        enableWaBridge: "false",
+        waBridgeUrl: "",
+        waBridgeSecret: "FitSphereSecret2026",
+        geminiApiKey: ""
+      },
+      members: [
+        {
+          id: "MEM-1001", name: "Rahul Deshmukh", phone: "9876543210", email: "rahul@example.com",
+          password: "1234", joinDate: "2026-10-15", status: "Active",
+          paidMonths: ["2026-10", "2026-12"], ptMonths: ["2026-10"], hasPT: false,
+          coachNotes: [{ id: "N1", text: "Great consistency! Bump bench press to 65kg next Monday.", author: "Coach Kunal", date: "08 Dec 2026" }],
+          weeklySchedule: null, lastWorkoutMuscle: "Chest", lastWorkoutDate: "2026-12-09"
+        },
+        {
+          id: "MEM-1002", name: "Sneha Patil", phone: "9822334455", email: "sneha@example.com",
+          password: "1234", joinDate: "2026-11-12", status: "Active",
+          paidMonths: ["2026-11"], ptMonths: ["2026-11"], hasPT: true,
+          coachNotes: [], weeklySchedule: null, lastWorkoutMuscle: "", lastWorkoutDate: ""
+        }
+      ],
+      payments: [],
+      workoutLogs: [
+        { logId: "LOG-1", memberId: "MEM-1001", date: "2026-12-09", muscleGroup: "Chest", notes: "Flat Bench 60kg 4x10, Incline DB 20kg 3x12, Cable Fly 3x15", loggedBy: "Coach Kunal" }
+      ],
+      classes: [
+        { id: "CLS-1", name: "HIIT Burn", time: "06:00 AM", duration: "50 Min", instructor: "Rahul M.", type: "Cardio", totalSpots: 30, bookedMemberIds: ["MEM-1001"], color: "bg-orange-500" },
+        { id: "CLS-2", name: "Power Lifting", time: "07:00 AM", duration: "60 Min", instructor: "Priya S.", type: "Strength", totalSpots: 20, bookedMemberIds: [], color: "bg-purple-600" },
+        { id: "CLS-3", name: "Vinyasa Yoga", time: "08:30 AM", duration: "45 Min", instructor: "Neha R.", type: "Flexibility", totalSpots: 40, bookedMemberIds: [], color: "bg-teal-600" }
+      ]
+    };
 
-                    <div>
-                        <h3 className="font-semibold text-gray-900 mb-3">Quick Actions</h3>
-                        <div className="grid grid-cols-4 gap-3">
-                            {[
-                                { icon: 'fa-dumbbell', label: 'Workouts', color: 'text-orange-500', bg: 'bg-orange-100' },
-                                { icon: 'fa-tint', label: 'Diet Plan', color: 'text-blue-500', bg: 'bg-blue-100' },
-                                { icon: 'fa-heartbeat', label: 'Body Stats', color: 'text-purple-500', bg: 'bg-purple-100' },
-                                { icon: 'fa-play', label: 'Live Video', color: 'text-red-500', bg: 'bg-red-100' },
-                            ].map((action, idx) => (
-                                <div key={idx} className="flex flex-col items-center gap-2">
-                                    <div className={`h-14 w-14 rounded-2xl ${action.bg} flex items-center justify-center cursor-pointer hover:scale-105 transition`}>
-                                        <i className={`fas ${action.icon} ${action.color} text-xl`}></i>
-                                    </div>
-                                    <span className="text-xs font-medium text-gray-600">{action.label}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
+    // =========================================================================
+    // COMPONENT 1: AUTH SCREEN
+    // =========================================================================
+    function AuthScreen({ scriptUrl, onSetScriptUrl, onLoginSuccess, apiCall, notify }) {
+      const [mode, setMode] = useState("client-login");
+      const [loading, setLoading] = useState(false);
+      const [identifier, setIdentifier] = useState("");
+      const [password, setPassword] = useState("");
+      const [name, setName] = useState("");
+      const [phone, setPhone] = useState("");
+      const [email, setEmail] = useState("");
+      const [wantPT, setWantPT] = useState(false);
+      const [otpStep, setOtpStep] = useState("email");
+      const [otpCode, setOtpCode] = useState("");
+      const [showConnectBox, setShowConnectBox] = useState(false);
+      const [tempUrl, setTempUrl] = useState(scriptUrl);
 
-                    {bookedClasses.length > 0 && (
-                        <div>
-                            <h3 className="font-semibold text-gray-900 mb-3">Upcoming Today</h3>
-                            {bookedClasses.map(id => {
-                                const cls = classes.find(c => c.id === id);
-                                if(!cls) return null;
-                                return (
-                                    <div key={id} className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex items-center justify-between mb-3 fade-in">
-                                        <div className="flex items-center gap-4">
-                                            <div className={`${cls.color} h-12 w-12 rounded-xl flex items-center justify-center text-white shadow-md`}>
-                                                <i className="fas fa-clock text-xl"></i>
-                                            </div>
-                                            <div>
-                                                <h4 className="font-bold text-gray-900">{cls.name}</h4>
-                                                <p className="text-sm text-gray-500">{cls.time} • {cls.duration}</p>
-                                            </div>
-                                        </div>
-                                        <span className="text-green-600 bg-green-50 px-3 py-1 rounded-full text-xs font-bold border border-green-100">
-                                            Booked ✓
-                                        </span>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
+      const handleAdminSubmit = async (e) => {
+        e.preventDefault(); setLoading(true);
+        const res = await apiCall("adminLogin", { username: identifier, password });
+        setLoading(false);
+        if (res.ok) onLoginSuccess("admin", res.admin, res.data);
+        else notify(res.error || "Invalid admin credentials", "error");
+      };
+
+      const handleClientSubmit = async (e) => {
+        e.preventDefault(); setLoading(true);
+        const res = await apiCall("clientLogin", { identifier, password });
+        setLoading(false);
+        if (res.ok) onLoginSuccess("member", res.member, res.data);
+        else notify(res.error || "Invalid login", "error");
+      };
+
+      const handleRegisterSubmit = async (e) => {
+        e.preventDefault();
+        if (!name || !phone || !email || !password) return notify("Please fill all fields.", "error");
+        setLoading(true);
+        const res = await apiCall("registerMember", {
+          name, phone, email, password, joinDate: todayISO(),
+          hasPT: wantPT, markFirstMonthPaid: false, addedBy: "Self-Registered"
+        });
+        setLoading(false);
+        if (res.ok) {
+          notify("Registered & synced to Google Sheets!", "success");
+          onLoginSuccess("member", res.member, res.data);
+        } else notify(res.error || "Registration failed", "error");
+      };
+
+      const handleRequestOtp = async (e) => {
+        e.preventDefault();
+        if (!scriptUrl) return notify("Link your Google Apps Script URL first to send real Email OTPs.", "error");
+        setLoading(true);
+        const res = await apiCall("sendOtp", { email });
+        setLoading(false);
+        if (res.ok) { notify(res.message, "success"); setOtpStep("verify"); }
+        else notify(res.error, "error");
+      };
+
+      const handleVerifyOtp = async (e) => {
+        e.preventDefault(); setLoading(true);
+        const res = await apiCall("verifyOtp", { email, code: otpCode });
+        setLoading(false);
+        if (res.ok) {
+          if (res.role === "admin") onLoginSuccess("admin", res.admin, res.data);
+          else if (res.exists) onLoginSuccess("member", res.member, res.data);
+          else { notify("Email verified! Complete registration.", "success"); setMode("client-register"); }
+        } else notify(res.error || "Invalid OTP", "error");
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
+          <div className="absolute -top-24 -right-24 w-96 h-96 bg-indigo-600/20 rounded-full blur-3xl"></div>
+          <div className="absolute -bottom-24 -left-24 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl"></div>
+
+          <div className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl relative z-10 text-white">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg">
+                  <i className="fas fa-dumbbell text-xl"></i>
                 </div>
-            );
-
-            const renderUserClasses = () => (
-                <div className="h-full flex flex-col bg-gray-50 pb-20 fade-in">
-                    <div className="p-6 pb-2 bg-white shadow-sm z-10">
-                        <h1 className="text-2xl font-bold text-gray-900 mb-4">Book a Class</h1>
-                        <div className="flex gap-3 overflow-x-auto pb-4 scrollbar-hide">
-                            {['Today', 'Tomorrow', 'Wed 12', 'Thu 13', 'Fri 14'].map((day, idx) => (
-                                <div key={idx} className={`min-w-[80px] py-3 rounded-2xl flex flex-col items-center justify-center cursor-pointer transition ${idx === 0 ? 'bg-indigo-600 text-white shadow-md' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
-                                    <span className={`text-xs ${idx === 0 ? 'text-indigo-200' : 'text-gray-400'}`}>May</span>
-                                    <span className="font-bold">{day.includes(' ') ? day.split(' ')[1] : (idx === 0 ? '10' : '11')}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                        {classes.map((cls) => {
-                            const isBooked = bookedClasses.includes(cls.id);
-                            const isFull = cls.spots === 0 && !isBooked;
-
-                            return (
-                                <div key={cls.id} className={`bg-white rounded-2xl p-5 shadow-sm border border-gray-100 relative overflow-hidden transition-all ${isBooked ? 'ring-2 ring-indigo-500' : ''}`}>
-                                    <div className={`absolute top-0 left-0 w-1.5 h-full ${cls.color}`}></div>
-                                    <div className="flex justify-between items-start mb-3 pl-2">
-                                        <div>
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <span className="text-xs font-bold tracking-wider uppercase text-gray-400">{cls.type}</span>
-                                                {cls.spots <= 5 && cls.spots > 0 && !isBooked && (
-                                                    <span className="bg-red-100 text-red-600 text-[10px] font-bold px-2 py-0.5 rounded-sm">Fast Filling</span>
-                                                )}
-                                            </div>
-                                            <h3 className="text-xl font-bold text-gray-900">{cls.name}</h3>
-                                        </div>
-                                        <div className="text-right">
-                                            <p className="text-lg font-bold text-indigo-600">{cls.time}</p>
-                                            <p className="text-xs text-gray-500">{cls.duration}</p>
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 mb-4 pl-2">
-                                        <div className="h-6 w-6 rounded-full bg-gray-200 overflow-hidden">
-                                            <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${cls.instructor}`} alt={cls.instructor} />
-                                        </div>
-                                        <span className="text-sm text-gray-600 font-medium">{cls.instructor}</span>
-                                    </div>
-                                    <div className="flex justify-between items-center pl-2 pt-4 border-t border-gray-50">
-                                        <div className="flex items-center gap-1.5">
-                                            <i className={`fas fa-users ${isFull ? 'text-red-400' : 'text-gray-400'}`}></i>
-                                            <span className={`text-sm font-medium ${isFull ? 'text-red-500' : 'text-gray-600'}`}>
-                                                {isBooked ? 'Spot Confirmed' : `${cls.spots} spots left`}
-                                            </span>
-                                        </div>
-                                        <button 
-                                            onClick={() => handleBookClass(cls.id)}
-                                            disabled={isFull}
-                                            className={`px-6 py-2 rounded-xl font-semibold transition ${
-                                                isBooked ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 
-                                                isFull ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 
-                                                'bg-gray-900 text-white hover:bg-indigo-600 shadow-md shadow-gray-300'
-                                            }`}
-                                        >
-                                            {isBooked ? 'Cancel' : isFull ? 'Waitlist' : 'Book Now'}
-                                        </button>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                <div>
+                  <h1 className="text-xl font-bold">FitSphere OS</h1>
+                  <p className="text-xs text-slate-400">
+                    {scriptUrl
+                      ? <span className="text-emerald-400"><i className="fas fa-circle text-[8px] mr-1"></i>Google Sheet Live</span>
+                      : <span className="text-amber-400"><i className="fas fa-circle text-[8px] mr-1"></i>Local Mode (Set URL)</span>}
+                  </p>
                 </div>
-            );
+              </div>
+              <button onClick={() => setShowConnectBox(!showConnectBox)} className="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 rounded-lg text-slate-300">
+                <i className="fas fa-database mr-1"></i> Sheet URL
+              </button>
+            </div>
 
-            const renderUserAICoach = () => (
-                <div className="h-full flex flex-col bg-gray-50 pb-20 fade-in">
-                    <div className="p-4 bg-white shadow-sm flex items-center gap-3 z-10 border-b border-gray-100">
-                        <div className="h-10 w-10 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-full flex items-center justify-center text-white shadow-md">
-                            <i className="fas fa-bolt"></i>
-                        </div>
-                        <div>
-                            <h2 className="font-bold text-gray-900 text-lg">FitSphere AI</h2>
-                            <p className="text-xs text-indigo-600 font-medium flex items-center gap-1">
-                                <span className="w-1.5 h-1.5 bg-green-500 rounded-full inline-block"></span> Online
-                            </p>
-                        </div>
+            {showConnectBox && (
+              <div className="mb-5 p-4 bg-slate-800 border border-indigo-500/40 rounded-2xl space-y-2 fade-in">
+                <label className="text-xs font-semibold text-indigo-300 block">Google Apps Script Web App URL</label>
+                <input type="url" value={tempUrl} onChange={(e) => setTempUrl(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white outline-none" />
+                <div className="flex gap-2">
+                  <button onClick={() => { onSetScriptUrl(tempUrl.trim()); setShowConnectBox(false); notify("Sheet URL saved!", "success"); }} className="flex-1 bg-indigo-600 py-1.5 rounded-lg text-xs font-bold">Save & Sync</button>
+                  <button onClick={() => setShowConnectBox(false)} className="px-3 py-1.5 bg-slate-700 rounded-lg text-xs">Close</button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-1 bg-slate-800 p-1 rounded-xl mb-6 text-xs font-semibold">
+              <button onClick={() => setMode("client-login")} className={`py-2 rounded-lg transition ${mode === "client-login" || mode === "client-register" ? "bg-indigo-600 text-white" : "text-slate-400"}`}>Member</button>
+              <button onClick={() => { setMode("otp"); setOtpStep("email"); }} className={`py-2 rounded-lg transition ${mode === "otp" ? "bg-indigo-600 text-white" : "text-slate-400"}`}>Email OTP</button>
+              <button onClick={() => setMode("admin-login")} className={`py-2 rounded-lg transition ${mode === "admin-login" ? "bg-emerald-600 text-white" : "text-slate-400"}`}>Admin / Coach</button>
+            </div>
+
+            {mode === "client-login" && (
+              <form onSubmit={handleClientSubmit} className="space-y-4 fade-in">
+                <input type="text" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="Phone or Email (demo: rahul@example.com)" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500" />
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password / PIN (demo: 1234)" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500" />
+                <button disabled={loading} className="w-full bg-indigo-600 hover:bg-indigo-500 py-3.5 rounded-xl font-bold text-sm">{loading ? "Signing in..." : "Login to Member App"}</button>
+                <p className="text-center text-xs text-slate-400">New member? <button type="button" onClick={() => setMode("client-register")} className="text-indigo-400 font-bold hover:underline">Register Now</button></p>
+              </form>
+            )}
+
+            {mode === "client-register" && (
+              <form onSubmit={handleRegisterSubmit} className="space-y-3 fade-in">
+                <input type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Full Name" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-indigo-500" />
+                <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="WhatsApp Number (10 digits)" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-indigo-500" />
+                <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Gmail / Email Address" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-indigo-500" />
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Create Password / PIN" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm outline-none focus:border-indigo-500" />
+                <label className="flex items-center gap-2 text-xs text-indigo-200 bg-indigo-500/10 border border-indigo-500/30 p-3 rounded-xl cursor-pointer">
+                  <input type="checkbox" checked={wantPT} onChange={(e) => setWantPT(e.target.checked)} className="w-4 h-4 accent-indigo-500" />
+                  Include Personal Training (PT) Add-on
+                </label>
+                <button disabled={loading} className="w-full bg-indigo-600 hover:bg-indigo-500 py-3 rounded-xl font-bold text-sm">{loading ? "Creating..." : "Create Account"}</button>
+                <p className="text-center text-xs text-slate-400">Already registered? <button type="button" onClick={() => setMode("client-login")} className="text-indigo-400 font-bold hover:underline">Login</button></p>
+              </form>
+            )}
+
+            {mode === "otp" && (
+              otpStep === "email" ? (
+                <form onSubmit={handleRequestOtp} className="space-y-4 fade-in">
+                  <div className="p-3 bg-indigo-500/10 border border-indigo-500/30 rounded-xl text-xs text-indigo-200">
+                    Works for members & admin (<strong>dodge.kunal@gmail.com</strong>). Sends a live 6-digit OTP via Gmail.
+                  </div>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Enter email address" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-indigo-500" />
+                  <button disabled={loading} className="w-full bg-indigo-600 py-3.5 rounded-xl font-bold text-sm">{loading ? "Sending..." : "Send Email OTP"}</button>
+                </form>
+              ) : (
+                <form onSubmit={handleVerifyOtp} className="space-y-4 fade-in">
+                  <p className="text-xs text-center text-slate-300">Enter 6-digit code sent to <strong>{email}</strong></p>
+                  <input type="text" maxLength="6" required value={otpCode} onChange={(e) => setOtpCode(e.target.value)} placeholder="000000" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-center text-2xl font-bold tracking-[0.5em]" />
+                  <button disabled={loading} className="w-full bg-indigo-600 py-3.5 rounded-xl font-bold text-sm">{loading ? "Verifying..." : "Verify & Sign In"}</button>
+                  <button type="button" onClick={() => setOtpStep("email")} className="w-full text-xs text-slate-400">Change Email</button>
+                </form>
+              )
+            )}
+
+            {mode === "admin-login" && (
+              <form onSubmit={handleAdminSubmit} className="space-y-4 fade-in">
+                <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs text-emerald-200">
+                  Admin Login: <strong>admin@fitgym.com</strong> or <strong>dodge.kunal@gmail.com</strong>
+                </div>
+                <input type="text" required value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="admin@fitgym.com" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-emerald-500" />
+                <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-sm outline-none focus:border-emerald-500" />
+                <button disabled={loading} className="w-full bg-emerald-600 hover:bg-emerald-500 py-3.5 rounded-xl font-bold text-sm">{loading ? "Authenticating..." : "Login to Admin Portal"}</button>
+              </form>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // COMPONENT 2: CLIENT MOBILE APP (WITH WORKOUT LOGBOOK & QR PAYMENT)
+    // =========================================================================
+    function ClientPortal({ member, db, apiCall, onSyncData, onLogout, notify }) {
+      const [activeTab, setActiveTab] = useState("home");
+      const [showPayModal, setShowPayModal] = useState(false);
+      const [showScheduleModal, setShowScheduleModal] = useState(false);
+      const [utrInput, setUtrInput] = useState("");
+      const [submitting, setSubmitting] = useState(false);
+
+      // Workout Logbook State
+      const workoutRec = useMemo(() => computeWorkoutRecommendation(member), [member]);
+      const [logMuscle, setLogMuscle] = useState(workoutRec.todayMuscle || "Chest");
+      const [logDetails, setLogDetails] = useState("");
+      const [historyFilter, setHistoryFilter] = useState("All");
+
+      // AI Chat
+      const [chatMessages, setChatMessages] = useState([
+        { role: "ai", text: `Namaste ${member.name.split(" ")[0]}! I'm your AI Coach. Ask me about Indian high-protein diets, exercise form, or recovery.` }
+      ]);
+      const [chatInput, setChatInput] = useState("");
+      const [aiTyping, setAiTyping] = useState(false);
+
+      const defaultSched = member.weeklySchedule || {
+        Monday: "Chest", Tuesday: "Back", Wednesday: "Legs",
+        Thursday: "Shoulders", Friday: "Arms & Core", Saturday: "Cardio & Mobility", Sunday: "Rest & Recovery"
+      };
+      const [schedDraft, setSchedDraft] = useState(defaultSched);
+
+      const billing = useMemo(() => computeMemberBilling(member, db.settings), [member, db.settings]);
+      const todaySplit = WORKOUT_SPLITS[workoutRec.todayMuscle] || WORKOUT_SPLITS["Chest"];
+      const tomorrowSplit = WORKOUT_SPLITS[workoutRec.tomorrowMuscle] || WORKOUT_SPLITS["Back"];
+
+      const myLogs = useMemo(() =>
+        (db.workoutLogs || []).filter(l => String(l.memberId) === String(member.id)),
+        [db.workoutLogs, member.id]
+      );
+
+      const lastSameMuscleLog = useMemo(() =>
+        myLogs.find(l => l.muscleGroup === workoutRec.todayMuscle && l.date !== todayISO()),
+        [myLogs, workoutRec.todayMuscle]
+      );
+
+      const handleSubmitWorkoutLog = async (e) => {
+        e.preventDefault();
+        setSubmitting(true);
+        const res = await apiCall("logWorkout", {
+          memberId: member.id,
+          muscleGroup: logMuscle,
+          notes: logDetails.trim() || WORKOUT_SPLITS[logMuscle].exercises.join(", "),
+          loggedBy: member.name
+        });
+        setSubmitting(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          setLogDetails("");
+          notify(`Workout logged! Tomorrow's target: ${WORKOUT_SPLITS[logMuscle].next}.`, "success");
+        }
+      };
+
+      const handleSaveSchedule = async (useCustom) => {
+        setSubmitting(true);
+        const res = await apiCall("saveWeeklySchedule", { memberId: member.id, schedule: useCustom ? schedDraft : null });
+        setSubmitting(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          setShowScheduleModal(false);
+          notify(useCustom ? "Weekly schedule saved!" : "Auto-Suggest enabled!", "success");
+        }
+      };
+
+      const handleToggleClass = async (classId) => {
+        const res = await apiCall("toggleClassBooking", { classId, memberId: member.id });
+        if (res.ok) { onSyncData(res.data); notify("Class booking updated!", "success"); }
+        else notify(res.error || "Could not book", "error");
+      };
+
+      const handleUpiSubmit = async (e) => {
+        e.preventDefault();
+        if (!utrInput.trim()) return notify("Enter your UPI Transaction ID / UTR.", "error");
+        setSubmitting(true);
+        const res = await apiCall("toggleMonthPaid", {
+          memberId: member.id,
+          billingMonth: billing.nextUnpaidYM,
+          paid: true,
+          includePT: billing.nextBreakdown.hasPT,
+          amount: billing.nextFee,
+          method: "UPI (Client)",
+          utr: utrInput.trim(),
+          markedBy: "Client UPI"
+        });
+        setSubmitting(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          setUtrInput("");
+          setShowPayModal(false);
+          notify(`Payment recorded for ${formatMonthLabel(billing.nextUnpaidYM)}! Reminders stopped.`, "success");
+        }
+      };
+
+      const handleSendAi = async (e) => {
+        e.preventDefault();
+        if (!chatInput.trim()) return;
+        const userText = chatInput.trim();
+        setChatMessages(prev => [...prev, { role: "user", text: userText }]);
+        setChatInput("");
+        setAiTyping(true);
+
+        const apiKey = (db.settings.geminiApiKey || "").trim();
+        try {
+          if (!apiKey) throw new Error("NO_KEY");
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: userText }] }],
+              systemInstruction: {
+                parts: [{
+                  text: `You are FitSphere AI Coach in India helping ${member.name}. Today's split: ${workoutRec.todayMuscle}. Keep replies concise (under 4 sentences) and suggest Indian high-protein foods when asked about diet.`
+                }]
+              }
+            })
+          });
+          const data = await resp.json();
+          const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!reply) throw new Error("EMPTY");
+          setChatMessages(prev => [...prev, { role: "ai", text: reply }]);
+        } catch {
+          const q = userText.toLowerCase();
+          let fallback = `Today's target is ${workoutRec.todayMuscle}. Track your weights in the Workout Logbook to beat last week's numbers! (Add a free Gemini API key in Admin Settings for live LLM responses.)`;
+          if (q.includes("diet") || q.includes("protein") || q.includes("food")) {
+            fallback = "Great Indian high-protein combos: 150g paneer bhurji or 4 boiled eggs + 2 rotis + dal + curd, plus roasted chana or soya chunks post-workout.";
+          }
+          setChatMessages(prev => [...prev, { role: "ai", text: fallback }]);
+        } finally { setAiTyping(false); }
+      };
+
+      const upiDeepLink = `upi://pay?pa=${encodeURIComponent(db.settings.upiId || "fitgym@upi")}&pn=${encodeURIComponent(db.settings.gymName || "FitSphere")}&am=${billing.nextFee}&cu=INR&tn=${encodeURIComponent("Gym Fee " + billing.nextUnpaidYM)}`;
+
+      return (
+        <div className="min-h-screen bg-slate-200 flex justify-center sm:py-6">
+          <div className="w-full max-w-[430px] min-h-screen sm:min-h-[820px] sm:max-h-[880px] bg-slate-50 sm:rounded-[2.5rem] sm:border-[8px] sm:border-slate-900 shadow-2xl flex flex-col relative overflow-hidden">
+
+            <div className="bg-white px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">{db.settings.gymName}</p>
+                <h2 className="text-lg font-bold text-slate-900">Hi, {member.name.split(" ")[0]} 👋</h2>
+              </div>
+              <button onClick={onLogout} className="text-xs font-semibold text-slate-500 hover:text-rose-600 bg-slate-100 px-3 py-1.5 rounded-full">
+                <i className="fas fa-sign-out-alt mr-1"></i> Logout
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto pb-24">
+              {/* HOME TAB */}
+              {activeTab === "home" && (
+                <div className="p-5 space-y-5 fade-in">
+                  <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-indigo-900 rounded-3xl p-5 text-white shadow-xl">
+                    <div className="flex justify-between items-start mb-4">
+                      <div>
+                        <span className="text-[10px] uppercase tracking-widest text-indigo-300 font-bold">{member.id} • {member.hasPT ? "Gym + PT" : "Gym Only"}</span>
+                        <h3 className="text-xl font-bold mt-0.5">{billing.isCurrentCyclePaid ? "Membership Active" : "Payment Due"}</h3>
+                        <p className="text-xs text-indigo-200 mt-0.5">Joined: {member.joinDate}</p>
+                      </div>
+                      <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                        billing.paymentBadge === "Paid" ? "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30" :
+                        billing.paymentBadge === "Due Soon" ? "bg-amber-500/20 text-amber-300 border border-amber-400/30" :
+                        "bg-rose-500/20 text-rose-300 border border-rose-400/30"
+                      }`}>{billing.paymentBadge}</span>
                     </div>
-                    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                        {chatMessages.map((msg, idx) => (
-                            <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} fade-in`}>
-                                <div className={`max-w-[80%] rounded-2xl p-3 ${
-                                    msg.role === 'user' 
-                                        ? 'bg-indigo-600 text-white rounded-tr-sm' 
-                                        : 'bg-white text-gray-800 shadow-sm border border-gray-100 rounded-tl-sm'
-                                }`}>
-                                    <p className="text-sm leading-relaxed">{msg.text}</p>
-                                </div>
-                            </div>
-                        ))}
-                        
-                        {/* Typing Indicator */}
-                        {isAiTyping && (
-                            <div className="flex justify-start fade-in">
-                                <div className="bg-white shadow-sm border border-gray-100 rounded-2xl rounded-tl-sm p-4 flex gap-1.5 items-center">
-                                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.2s'}}></div>
-                                    <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{animationDelay: '0.4s'}}></div>
-                                </div>
-                            </div>
+
+                    <div className="bg-white/10 rounded-2xl p-3.5 flex items-center justify-between mb-4">
+                      <div>
+                        <p className="text-[11px] text-indigo-200">Next Due ({formatMonthLabel(billing.nextUnpaidYM)})</p>
+                        <p className="text-lg font-bold">₹{billing.nextFee.toLocaleString("en-IN")} <span className="text-xs font-normal text-indigo-200">• {billing.nextDueStr}</span></p>
+                        {billing.nextBreakdown.hasPT && (
+                          <p className="text-[10px] text-amber-300">Includes ₹{billing.nextBreakdown.baseFee} Gym + ₹{billing.nextBreakdown.ptFee} PT</p>
                         )}
-                    </div>
-                    <div className="p-4 bg-white border-t border-gray-100">
-                        <form onSubmit={handleSendMessage} className="flex gap-2 relative">
-                            <input 
-                                type="text" 
-                                value={chatInput}
-                                onChange={(e) => setChatInput(e.target.value)}
-                                placeholder="Ask about diet, forms..." 
-                                className="flex-1 bg-gray-100 rounded-full px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-                            />
-                            <button type="submit" disabled={isAiTyping} className={`h-11 w-11 rounded-full flex items-center justify-center transition ${isAiTyping ? 'bg-gray-400 text-gray-200 cursor-not-allowed' : 'bg-indigo-600 text-white hover:bg-indigo-700'}`}>
-                                <i className="fas fa-paper-plane"></i>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            );
-
-            const renderUserQR = () => (
-                <div className="h-full flex flex-col items-center justify-center bg-gray-900 p-6 pb-20 text-white fade-in">
-                    <h2 className="text-2xl font-bold mb-2">Gym Access</h2>
-                    <p className="text-gray-400 mb-8 text-center max-w-[250px]">Scan this QR code at the turnstile to enter the facility.</p>
-                    
-                    <div className="bg-white p-6 rounded-3xl shadow-2xl relative">
-                        <div className="w-48 h-48 bg-white border-8 border-white grid grid-cols-6 grid-rows-6 gap-1 relative z-10">
-                            {[...Array(36)].map((_, i) => (
-                                <div key={i} className={`${Math.random() > 0.4 ? 'bg-black' : 'bg-white'} rounded-sm`}></div>
-                            ))}
-                            <div className="absolute top-0 left-0 w-12 h-12 border-4 border-black bg-white"><div className="w-4 h-4 bg-black m-2"></div></div>
-                            <div className="absolute top-0 right-0 w-12 h-12 border-4 border-black bg-white"><div className="w-4 h-4 bg-black m-2"></div></div>
-                            <div className="absolute bottom-0 left-0 w-12 h-12 border-4 border-black bg-white"><div className="w-4 h-4 bg-black m-2"></div></div>
-                        </div>
+                      </div>
+                      <button onClick={() => setShowPayModal(true)} className="bg-white text-indigo-950 px-4 py-2 rounded-xl text-xs font-bold shadow">
+                        Pay Now
+                      </button>
                     </div>
 
-                    <div className="mt-12 w-full max-w-sm bg-gray-800 rounded-2xl p-4 flex items-center justify-between border border-gray-700">
-                        <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full bg-green-500/20 text-green-500 flex items-center justify-center">
-                                <i className="fas fa-check-circle text-xl"></i>
-                            </div>
-                            <div>
-                                <p className="font-semibold">Pro Elite</p>
-                                <p className="text-xs text-gray-400">Valid until Dec 2026</p>
-                            </div>
-                        </div>
-                        <div className="text-right">
-                            <p className="text-xl font-bold">A-142</p>
-                            <p className="text-[10px] text-gray-500 uppercase tracking-widest">ID</p>
-                        </div>
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                      <div className="bg-white/5 rounded-xl py-2">
+                        <p className="text-base font-bold">{billing.paidMonths.length}</p>
+                        <p className="text-[10px] text-indigo-200">Paid Mos</p>
+                      </div>
+                      <div className="bg-white/5 rounded-xl py-2">
+                        <p className="text-base font-bold text-amber-300">{billing.skippedMonths.length}</p>
+                        <p className="text-[10px] text-indigo-200">Skipped</p>
+                      </div>
+                      <div className="bg-white/5 rounded-xl py-2">
+                        <p className="text-base font-bold text-emerald-300">{myLogs.length}</p>
+                        <p className="text-[10px] text-indigo-200">Workouts</p>
+                      </div>
                     </div>
-                </div>
-            );
+                  </div>
 
-            // ================= ADMIN DASHBOARD RENDER FUNCTIONS =================
-            const renderAdminDashboard = () => (
-                <div className="p-4 md:p-8 space-y-8 fade-in">
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Dashboard</h1>
-                            <p className="text-gray-500 mt-1 text-sm md:text-base">Overview of your gym's performance today.</p>
-                        </div>
-                        <button className="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 md:px-4 md:py-2 rounded-lg font-medium transition flex items-center gap-2 shadow-sm text-sm md:text-base">
-                            <i className="fas fa-calendar"></i> <span className="hidden md:inline">Generate Report</span>
-                        </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:gap-6">
-                        {[
-                            { title: 'Total Members', value: '1,248', trend: '+12% this month', icon: 'fa-users', color: 'text-blue-600', bg: 'bg-blue-100' },
-                            { title: 'Active Check-ins', value: '142', trend: 'Currently in gym', icon: 'fa-heartbeat', color: 'text-green-600', bg: 'bg-green-100' },
-                            { title: 'Today\'s Revenue', value: '₹34,200', trend: '+5% vs yesterday', icon: 'fa-chart-bar', color: 'text-indigo-600', bg: 'bg-indigo-100' },
-                            { title: 'Classes Booked', value: '86', trend: '8 classes today', icon: 'fa-calendar', color: 'text-purple-600', bg: 'bg-purple-100' },
-                        ].map((stat, idx) => (
-                            <div key={idx} className="bg-white rounded-xl p-5 md:p-6 shadow-sm border border-gray-100 flex flex-col justify-between hover:shadow-md transition">
-                                <div className="flex justify-between items-start mb-4">
-                                    <div className={`w-10 h-10 md:w-12 md:h-12 flex items-center justify-center rounded-lg ${stat.bg} ${stat.color}`}>
-                                        <i className={`fas ${stat.icon} text-lg md:text-xl`}></i>
-                                    </div>
-                                </div>
-                                <div>
-                                    <p className="text-2xl md:text-3xl font-bold text-gray-900 mb-1">{stat.value}</p>
-                                    <h3 className="text-xs md:text-sm font-medium text-gray-500 mb-1 md:mb-2">{stat.title}</h3>
-                                    <p className="text-[10px] md:text-xs text-gray-400 font-medium">{stat.trend}</p>
-                                </div>
-                            </div>
+                  {/* Coach Notes */}
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm">
+                    <h3 className="font-bold text-slate-900 text-sm mb-2 flex items-center gap-2">
+                      <i className="fas fa-clipboard-user text-indigo-600"></i> Coach's Notes
+                    </h3>
+                    {(member.coachNotes || []).length === 0 ? (
+                      <p className="text-xs text-slate-400">No coach notes yet.</p>
+                    ) : (
+                      <div className="space-y-2">
+                        {member.coachNotes.slice(0, 3).map(n => (
+                          <div key={n.id} className="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3">
+                            <p className="text-xs text-slate-800">{n.text}</p>
+                            <p className="text-[10px] text-indigo-500 font-semibold mt-1">— {n.author} • {n.date}</p>
+                          </div>
                         ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Today & Tomorrow Target */}
+                  <div className="bg-white rounded-2xl p-4 border border-slate-200/70 shadow-sm space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold uppercase text-indigo-600">{workoutRec.mode}</span>
+                        <h3 className="font-bold text-slate-900 text-base">Today: {workoutRec.todayMuscle}</h3>
+                      </div>
+                      <button onClick={() => setShowScheduleModal(true)} className="text-xs font-semibold text-indigo-600 bg-indigo-50 px-3 py-1.5 rounded-lg">
+                        <i className="fas fa-sliders mr-1"></i> Split
+                      </button>
                     </div>
 
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 md:gap-8">
-                        <div className="lg:col-span-2 bg-white rounded-xl p-5 md:p-6 shadow-sm border border-gray-100">
-                            <h2 className="text-lg md:text-xl font-bold text-gray-900 mb-4">Live Check-ins</h2>
-                            <div className="space-y-4">
-                                {['Amit Kumar', 'Sneha Sharma', 'Rohan Patel', 'Kavya Singh'].map((name, i) => (
-                                    <div key={i} className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-3 hover:bg-gray-50 rounded-lg transition border border-transparent hover:border-gray-100 gap-3 sm:gap-0">
-                                        <div className="flex items-center gap-4">
-                                            <div className="h-10 w-10 bg-gray-200 rounded-full overflow-hidden">
-                                                <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${name}`} alt={name} />
-                                            </div>
-                                            <div>
-                                                <p className="font-semibold text-gray-900 text-sm md:text-base">{name}</p>
-                                                <p className="text-xs md:text-sm text-gray-500">Checked in {i * 5 + 2} mins ago</p>
-                                            </div>
-                                        </div>
-                                        <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-[10px] md:text-xs font-semibold border border-green-200 self-start sm:self-auto">Active</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="bg-white rounded-xl p-5 md:p-6 shadow-sm border border-gray-100">
-                            <h2 className="text-lg md:text-xl font-bold text-gray-900 mb-4">Today's Classes</h2>
-                            <div className="space-y-4">
-                                {INITIAL_CLASSES.slice(0,3).map((cls) => (
-                                    <div key={cls.id} className={`border-l-4 ${cls.color.replace('bg-', 'border-')} pl-4 py-1`}>
-                                        <p className="font-semibold text-gray-900 text-sm md:text-base">{cls.name}</p>
-                                        <div className="flex justify-between items-center mt-1">
-                                            <p className="text-xs md:text-sm text-gray-500">{cls.time}</p>
-                                            <p className="text-[10px] md:text-xs font-medium text-indigo-600">{cls.totalSpots - cls.spots}/{cls.totalSpots} Booked</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                            <button onClick={() => { setActiveTab('admin-classes'); setIsMobileMenuOpen(false); }} className="w-full mt-6 py-2 border border-gray-200 text-gray-600 font-medium hover:bg-gray-50 rounded-lg transition text-sm md:text-base">Manage Schedule</button>
-                        </div>
-                    </div>
-                </div>
-            );
-
-            const renderAdminMembers = () => (
-                <div className="p-4 md:p-8 space-y-6 fade-in h-full flex flex-col">
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 md:gap-0">
-                        <div>
-                            <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Members</h1>
-                            <p className="text-gray-500 mt-1 text-sm md:text-base">Manage user subscriptions and profiles.</p>
-                        </div>
-                        <div className="flex gap-2 md:gap-3 w-full md:w-auto">
-                            <input type="text" placeholder="Search members..." className="px-3 py-2 md:px-4 md:py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm md:text-base flex-1 md:flex-none"/>
-                            <button className="bg-gray-900 hover:bg-gray-800 text-white px-3 py-2 md:px-4 md:py-2 rounded-lg font-medium transition text-sm md:text-base whitespace-nowrap">
-                                + Add Member
-                            </button>
-                        </div>
-                    </div>
-
-                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 flex-1 overflow-hidden flex flex-col">
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left border-collapse min-w-[600px]">
-                                <thead>
-                                    <tr className="bg-gray-50 border-b border-gray-100 text-gray-500 text-xs md:text-sm">
-                                        <th className="p-3 md:p-4 font-medium">ID</th>
-                                        <th className="p-3 md:p-4 font-medium">Name</th>
-                                        <th className="p-3 md:p-4 font-medium">Plan</th>
-                                        <th className="p-3 md:p-4 font-medium">Expiry</th>
-                                        <th className="p-3 md:p-4 font-medium">Visits</th>
-                                        <th className="p-3 md:p-4 font-medium">Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-gray-100">
-                                    {MOCK_MEMBERS.map((member) => (
-                                        <tr key={member.id} className="hover:bg-gray-50 transition">
-                                            <td className="p-3 md:p-4 text-xs md:text-sm font-medium text-gray-900">{member.id}</td>
-                                            <td className="p-3 md:p-4">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-6 w-6 md:h-8 md:w-8 bg-gray-200 rounded-full hidden sm:block overflow-hidden">
-                                                        <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${member.name}`} alt={member.name} />
-                                                    </div>
-                                                    <span className="font-medium text-gray-900 text-xs md:text-sm">{member.name}</span>
-                                                </div>
-                                            </td>
-                                            <td className="p-3 md:p-4 text-xs md:text-sm text-gray-600">{member.plan}</td>
-                                            <td className="p-3 md:p-4 text-xs md:text-sm text-gray-600">{member.expiry}</td>
-                                            <td className="p-3 md:p-4 text-xs md:text-sm text-gray-600">{member.visits}</td>
-                                            <td className="p-3 md:p-4">
-                                                <span className={`px-2 py-0.5 md:px-2.5 md:py-1 rounded-full text-[10px] md:text-xs font-semibold border
-                                                    ${member.status === 'Active' ? 'bg-green-50 text-green-700 border-green-200' : 
-                                                    member.status === 'Expiring Soon' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' : 
-                                                    'bg-red-50 text-red-700 border-red-200'}`}>
-                                                    {member.status}
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            );
-
-            // ================= MAIN RENDER =================
-            return (
-                <div className="min-h-screen font-sans flex flex-col items-center justify-center p-0 sm:p-4 md:p-8 relative">
-                    
-                    {/* View Switcher Controls (For Demo purposes) */}
-                    <div className="fixed top-4 right-4 z-50 bg-white p-1 rounded-xl shadow-lg flex gap-1 border border-gray-200">
-                        <button 
-                            onClick={() => { setViewRole('user'); setActiveTab('home'); setIsMobileMenuOpen(false); }}
-                            className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1 md:gap-2 ${viewRole === 'user' ? 'bg-indigo-600 text-white' : 'text-gray-500 hover:bg-gray-100'}`}
-                        >
-                            <i className="fas fa-mobile-alt"></i> <span className="hidden sm:inline">User App</span>
-                        </button>
-                        <button 
-                            onClick={() => { setViewRole('admin'); setActiveTab('admin-home'); }}
-                            className={`px-3 py-1.5 md:px-4 md:py-2 rounded-lg text-xs md:text-sm font-bold transition flex items-center gap-1 md:gap-2 ${viewRole === 'admin' ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-100'}`}
-                        >
-                            <i className="fas fa-desktop"></i> <span className="hidden sm:inline">Admin Panel</span>
-                        </button>
-                    </div>
-
-                    {/* --- USER MOBILE VIEW --- */}
-                    {viewRole === 'user' && (
-                        <div className="w-full h-screen sm:h-[850px] max-w-[400px] bg-white sm:rounded-[3rem] shadow-2xl relative overflow-hidden flex flex-col sm:border-[8px] border-gray-900 mt-12 sm:mt-0">
-                            
-                            {!isAuthenticated ? (
-                                renderLoginScreen()
-                            ) : (
-                                <>
-                                    <div className="flex-1 overflow-hidden relative pt-6">
-                                        {activeTab === 'home' && renderUserHome()}
-                                        {activeTab === 'classes' && renderUserClasses()}
-                                        {activeTab === 'ai' && renderUserAICoach()}
-                                        {activeTab === 'qr' && renderUserQR()}
-                                    </div>
-
-                                    {/* Mobile Bottom Nav */}
-                                    <div className="absolute bottom-0 w-full bg-white border-t border-gray-100 px-6 py-4 flex justify-between items-center z-20 shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
-                                        {[
-                                            { id: 'home', icon: 'fa-home', label: 'Home' },
-                                            { id: 'classes', icon: 'fa-calendar', label: 'Classes' },
-                                            { id: 'qr', icon: 'fa-qrcode', label: 'Access', special: true },
-                                            { id: 'ai', icon: 'fa-bolt', label: 'Coach' },
-                                            { id: 'profile', icon: 'fa-user', label: 'Profile' },
-                                        ].map((tab) => (
-                                            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className="flex flex-col items-center gap-1 relative">
-                                                {tab.special ? (
-                                                    <div className="-mt-8 h-14 w-14 bg-indigo-600 rounded-full flex items-center justify-center text-white shadow-lg shadow-indigo-200 border-4 border-white transition hover:scale-105">
-                                                        <i className={`fas ${tab.icon} text-xl`}></i>
-                                                    </div>
-                                                ) : (
-                                                    <>
-                                                        <i className={`fas ${tab.icon} text-xl ${activeTab === tab.id ? 'text-indigo-600' : 'text-gray-400'} transition-colors duration-300`}></i>
-                                                        {activeTab === tab.id && <span className="absolute -bottom-3 w-1 h-1 bg-indigo-600 rounded-full"></span>}
-                                                    </>
-                                                )}
-                                            </button>
-                                        ))}
-                                    </div>
-                                </>
-                            )}
-                            {showPaymentModal && renderPaymentModal()}
-                        </div>
+                    {lastSameMuscleLog && (
+                      <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
+                        <p className="text-[10px] font-bold uppercase text-amber-700">Last {workoutRec.todayMuscle} Session ({lastSameMuscleLog.date})</p>
+                        <p className="text-xs text-slate-800 mt-0.5">{lastSameMuscleLog.notes}</p>
+                      </div>
                     )}
 
-                    {/* --- ADMIN WEB VIEW --- */}
-                    {viewRole === 'admin' && (
-                        <div className="w-full max-w-[1400px] h-[100vh] sm:h-[90vh] bg-gray-50 sm:rounded-2xl shadow-2xl flex flex-col md:flex-row overflow-hidden border border-gray-200 fade-in relative mt-12 sm:mt-0">
-                            
-                            {/* Mobile Admin Header */}
-                            <div className="md:hidden bg-gray-900 text-white p-4 flex justify-between items-center z-20 shadow-md">
-                                <div className="flex items-center gap-3">
-                                    <div className="h-8 w-8 bg-indigo-500 rounded-lg flex items-center justify-center">
-                                        <i className="fas fa-dumbbell text-white text-sm"></i>
-                                    </div>
-                                    <span className="text-lg font-bold tracking-wide">FitSphere<span className="text-indigo-400">OS</span></span>
-                                </div>
-                                <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-white focus:outline-none p-2">
-                                    <i className={`fas ${isMobileMenuOpen ? 'fa-times' : 'fa-bars'} text-xl`}></i>
-                                </button>
-                            </div>
+                    <ul className="space-y-1">
+                      {todaySplit.exercises.map((ex, i) => (
+                        <li key={i} className="text-xs text-slate-600 flex items-center gap-2">
+                          <i className="fas fa-check-circle text-indigo-400 text-[10px]"></i> {ex}
+                        </li>
+                      ))}
+                    </ul>
 
-                            {/* Sidebar Overlay for Mobile */}
-                            {isMobileMenuOpen && (
-                                <div 
-                                    className="absolute inset-0 bg-black/50 z-30 md:hidden" 
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                ></div>
-                            )}
+                    <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl p-3">
+                      <div>
+                        <p className="text-[10px] uppercase font-bold text-slate-400">Tomorrow's Plan</p>
+                        <p className="text-sm font-bold text-slate-800">{workoutRec.tomorrowMuscle}</p>
+                      </div>
+                      <span className={`text-white text-[10px] font-bold px-2.5 py-1 rounded-full ${tomorrowSplit.color}`}>Next</span>
+                    </div>
 
-                            {/* Sidebar */}
-                            <div className={`absolute md:relative z-40 h-full w-64 bg-gray-900 text-white flex flex-col transition-transform transform ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0 shadow-2xl md:shadow-none`}>
-                                <div className="p-6 flex items-center gap-3 border-b border-gray-800 hidden md:flex">
-                                    <div className="h-8 w-8 bg-indigo-500 rounded-lg flex items-center justify-center">
-                                        <i className="fas fa-dumbbell text-white"></i>
-                                    </div>
-                                    <span className="text-xl font-bold tracking-wide">FitSphere<span className="text-indigo-400">OS</span></span>
-                                </div>
-                                <nav className="flex-1 py-6 px-4 space-y-2">
-                                    {[
-                                        { id: 'admin-home', icon: 'fa-home', label: 'Dashboard' },
-                                        { id: 'admin-members', icon: 'fa-users', label: 'Members' },
-                                        { id: 'admin-classes', icon: 'fa-calendar', label: 'Schedule' },
-                                        { id: 'admin-reports', icon: 'fa-chart-bar', label: 'Reports' },
-                                    ].map(item => (
-                                        <button 
-                                            key={item.id} 
-                                            onClick={() => { setActiveTab(item.id); setIsMobileMenuOpen(false); }} 
-                                            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition ${activeTab === item.id ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-400 hover:bg-gray-800 hover:text-white'}`}
-                                        >
-                                            <i className={`fas ${item.icon} w-5 text-center`}></i>
-                                            <span className="font-medium">{item.label}</span>
-                                        </button>
-                                    ))}
-                                </nav>
-                                <div className="p-4 border-t border-gray-800">
-                                    <div className="flex items-center gap-3 p-3 bg-gray-800 rounded-xl">
-                                        <div className="h-10 w-10 bg-indigo-200 rounded-full overflow-hidden">
-                                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=Admin" alt="Admin" />
-                                        </div>
-                                        <div>
-                                            <p className="text-sm font-bold">Admin Portal</p>
-                                            <p className="text-xs text-gray-400">Manager</p>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Main Content */}
-                            <div className="flex-1 overflow-y-auto">
-                                {activeTab === 'admin-home' && renderAdminDashboard()}
-                                {activeTab === 'admin-members' && renderAdminMembers()}
-                                {(activeTab !== 'admin-home' && activeTab !== 'admin-members') && (
-                                    <div className="flex items-center justify-center h-full text-gray-400 flex-col gap-4">
-                                        <i className="fas fa-tools text-5xl opacity-20"></i>
-                                        <p>Module under construction for prototype.</p>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
+                    <button onClick={() => setActiveTab("workout")} className="w-full bg-slate-900 text-white py-2.5 rounded-xl text-xs font-bold">
+                      Open Workout Logbook <i className="fas fa-arrow-right ml-1"></i>
+                    </button>
+                  </div>
                 </div>
-            );
+              )}
+
+              {/* WORKOUT LOGBOOK TAB */}
+              {activeTab === "workout" && (
+                <div className="p-5 space-y-5 fade-in">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-xl font-bold text-slate-900">Workout Logbook</h2>
+                      <p className="text-xs text-slate-500">Log what you trained today & track past weeks.</p>
+                    </div>
+                    <button onClick={() => setShowScheduleModal(true)} className="bg-indigo-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold">Weekly Plan</button>
+                  </div>
+
+                  {/* Log Session Form */}
+                  <form onSubmit={handleSubmitWorkoutLog} className="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs font-bold text-slate-700">Muscle Group Trained Today</label>
+                      <button
+                        type="button"
+                        onClick={() => setLogDetails(WORKOUT_SPLITS[logMuscle].exercises.join(", "))}
+                        className="text-[11px] font-bold text-indigo-600 hover:underline"
+                      >
+                        Auto-fill Exercises
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {MUSCLE_OPTIONS.map(m => (
+                        <button
+                          key={m} type="button" onClick={() => setLogMuscle(m)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                            logMuscle === m ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-600"
+                          }`}
+                        >{m}</button>
+                      ))}
+                    </div>
+                    <textarea
+                      rows="3"
+                      value={logDetails}
+                      onChange={(e) => setLogDetails(e.target.value)}
+                      placeholder="Write exercises, weights & reps (e.g. Bench Press 60kg 4x10, Incline DB 20kg 3x12)..."
+                      className="w-full border border-slate-200 bg-slate-50 rounded-xl p-3 text-xs outline-none focus:border-indigo-500"
+                    ></textarea>
+                    <button disabled={submitting} className="w-full bg-slate-900 hover:bg-indigo-600 text-white py-2.5 rounded-xl text-xs font-bold transition">
+                      {submitting ? "Saving to Sheet..." : `Save ${logMuscle} Log (Next: ${WORKOUT_SPLITS[logMuscle].next})`}
+                    </button>
+                  </form>
+
+                  {/* Workout History */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-sm text-slate-900">Your Past Workouts ({myLogs.length})</h3>
+                      <select value={historyFilter} onChange={(e) => setHistoryFilter(e.target.value)} className="text-xs bg-white border border-slate-200 rounded-lg px-2 py-1 font-semibold">
+                        <option value="All">All Muscles</option>
+                        {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                      </select>
+                    </div>
+                    {myLogs.filter(l => historyFilter === "All" || l.muscleGroup === historyFilter).length === 0 ? (
+                      <p className="text-xs text-slate-400 bg-white p-4 rounded-2xl border border-slate-200 text-center">No workouts logged yet.</p>
+                    ) : (
+                      myLogs
+                        .filter(l => historyFilter === "All" || l.muscleGroup === historyFilter)
+                        .map(log => (
+                          <div key={log.logId} className="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+                            <div className="flex justify-between items-center mb-1">
+                              <span className="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-0.5 rounded-full">{log.muscleGroup}</span>
+                              <span className="text-[11px] font-semibold text-slate-400">{log.date}</span>
+                            </div>
+                            <p className="text-xs text-slate-700 leading-relaxed mt-1.5">{log.notes || "Completed session"}</p>
+                            <p className="text-[10px] text-slate-400 mt-1.5">Logged by: <strong>{log.loggedBy || "Client"}</strong></p>
+                          </div>
+                        ))
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* CLASSES TAB */}
+              {activeTab === "classes" && (
+                <div className="p-5 space-y-4 fade-in">
+                  <h2 className="text-xl font-bold text-slate-900">Group Classes</h2>
+                  {db.classes.map(cls => {
+                    const bookedIds = Array.isArray(cls.bookedMemberIds) ? cls.bookedMemberIds : [];
+                    const isBooked = bookedIds.includes(member.id);
+                    const spotsLeft = Math.max(0, Number(cls.totalSpots) - bookedIds.length);
+                    return (
+                      <div key={cls.id} className={`bg-white rounded-2xl p-4 border shadow-sm relative overflow-hidden ${isBooked ? "border-indigo-500 ring-1 ring-indigo-500" : "border-slate-200"}`}>
+                        <div className={`absolute top-0 left-0 w-1.5 h-full ${cls.color || "bg-indigo-600"}`}></div>
+                        <div className="pl-2 flex justify-between items-start mb-3">
+                          <div>
+                            <span className="text-[10px] font-bold uppercase text-slate-400">{cls.type}</span>
+                            <h3 className="font-bold text-base text-slate-900">{cls.name}</h3>
+                            <p className="text-xs text-slate-500">{cls.instructor}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-bold text-indigo-600 text-sm">{cls.time}</p>
+                            <p className="text-[11px] text-slate-400">{cls.duration}</p>
+                          </div>
+                        </div>
+                        <div className="pl-2 pt-3 border-t border-slate-100 flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600">{isBooked ? "Spot Confirmed" : `${spotsLeft} spots left`}</span>
+                          <button
+                            onClick={() => handleToggleClass(cls.id)}
+                            disabled={!isBooked && spotsLeft === 0}
+                            className={`px-4 py-1.5 rounded-xl text-xs font-bold ${isBooked ? "bg-rose-50 text-rose-600 border border-rose-200" : spotsLeft === 0 ? "bg-slate-100 text-slate-400" : "bg-indigo-600 text-white"}`}
+                          >
+                            {isBooked ? "Cancel" : spotsLeft === 0 ? "Full" : "Book Spot"}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* QR ENTRY PASS TAB */}
+              {activeTab === "qr" && (
+                <div className="p-6 flex flex-col items-center justify-center min-h-[580px] bg-slate-950 text-white fade-in">
+                  <span className="text-xs uppercase tracking-widest text-indigo-400 font-bold mb-1">Member Entry Pass</span>
+                  <h2 className="text-2xl font-bold mb-1">{member.name}</h2>
+                  <p className="text-xs text-slate-400 mb-6">{member.hasPT ? "Gym + Personal Training" : "Gym Membership"}</p>
+                  <div className="bg-white p-5 rounded-3xl shadow-2xl">
+                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(JSON.stringify({ id: member.id, name: member.name, status: billing.paymentBadge, pt: member.hasPT }))}`} alt="QR" className="w-48 h-48" />
+                  </div>
+                  <div className="mt-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 w-full max-w-xs flex justify-between">
+                    <div><p className="text-xs text-slate-400">Status</p><p className="font-bold text-sm text-emerald-400">{billing.paymentBadge}</p></div>
+                    <div className="text-right"><p className="text-xs text-slate-400">ID</p><p className="font-bold text-sm">{member.id}</p></div>
+                  </div>
+                </div>
+              )}
+
+              {/* AI COACH TAB */}
+              {activeTab === "ai" && (
+                <div className="flex flex-col h-[calc(100vh-145px)] sm:h-[710px] fade-in">
+                  <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                    {chatMessages.map((msg, i) => (
+                      <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
+                        <div className={`max-w-[82%] px-4 py-2.5 rounded-2xl text-xs leading-relaxed ${msg.role === "user" ? "bg-indigo-600 text-white" : "bg-white border border-slate-200 text-slate-800"}`}>
+                          {msg.text}
+                        </div>
+                      </div>
+                    ))}
+                    {aiTyping && <div className="text-xs text-slate-400 px-2">Coach is typing...</div>}
+                  </div>
+                  <form onSubmit={handleSendAi} className="p-3 bg-white border-t border-slate-200 flex gap-2">
+                    <input type="text" value={chatInput} onChange={(e) => setChatInput(e.target.value)} placeholder="Ask about diet, form, reps..." className="flex-1 bg-slate-100 rounded-full px-4 py-2.5 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <button type="submit" disabled={aiTyping} className="w-10 h-10 bg-indigo-600 text-white rounded-full flex items-center justify-center shrink-0"><i className="fas fa-paper-plane text-xs"></i></button>
+                  </form>
+                </div>
+              )}
+            </div>
+
+            {/* Bottom Nav */}
+            <div className="absolute bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-2.5 flex justify-around items-center z-20">
+              {[
+                { id: "home", icon: "fa-home", label: "Home" },
+                { id: "workout", icon: "fa-dumbbell", label: "Logbook" },
+                { id: "qr", icon: "fa-qrcode", label: "Pass", special: true },
+                { id: "classes", icon: "fa-calendar", label: "Classes" },
+                { id: "ai", icon: "fa-robot", label: "AI Coach" }
+              ].map(t => (
+                <button key={t.id} onClick={() => setActiveTab(t.id)} className="flex flex-col items-center gap-0.5">
+                  {t.special ? (
+                    <div className="-mt-7 w-14 h-14 bg-indigo-600 text-white rounded-full shadow-lg border-4 border-white flex items-center justify-center">
+                      <i className={`fas ${t.icon} text-lg`}></i>
+                    </div>
+                  ) : (
+                    <>
+                      <i className={`fas ${t.icon} text-base ${activeTab === t.id ? "text-indigo-600" : "text-slate-400"}`}></i>
+                      <span className={`text-[10px] font-semibold ${activeTab === t.id ? "text-indigo-600" : "text-slate-400"}`}>{t.label}</span>
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {/* CLIENT PAYMENT MODAL (UPLOADED MERCHANT QR OR AUTO UPI QR) */}
+            {showPayModal && (
+              <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-sm">
+                <div className="bg-white rounded-3xl w-full max-w-sm p-5 max-h-[90vh] overflow-y-auto space-y-4 fade-in">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-bold text-lg text-slate-900">Pay Gym Fee</h3>
+                    <button onClick={() => setShowPayModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
+                  </div>
+
+                  <div className="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-center space-y-2">
+                    <p className="text-xs text-indigo-600 font-bold">{formatMonthLabel(billing.nextUnpaidYM)} • {billing.nextBreakdown.hasPT ? "Gym + PT" : "Gym Only"}</p>
+                    <p className="text-3xl font-extrabold text-slate-900">₹{billing.nextFee.toLocaleString("en-IN")}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {billing.nextBreakdown.isFirst ? "1st Month Joining" : "Monthly"}: ₹{billing.nextBreakdown.baseFee}
+                      {billing.nextBreakdown.hasPT ? ` + PT: ₹${billing.nextBreakdown.ptFee}` : ""}
+                    </p>
+
+                    {/* Show Admin's Uploaded Payment QR if provided, else Dynamic UPI QR */}
+                    <div className="bg-white p-3 rounded-2xl inline-block shadow-sm border border-slate-200 mt-1">
+                      <img
+                        src={db.settings.paymentQrImage
+                          ? db.settings.paymentQrImage
+                          : `https://api.qrserver.com/v1/create-qr-code/?size=190x190&data=${encodeURIComponent(upiDeepLink)}`}
+                        alt="Scan to Pay"
+                        className="w-44 h-44 object-contain mx-auto"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-center gap-2 text-xs text-slate-700 pt-1">
+                      <span>UPI: <strong>{db.settings.upiId || "fitgym@upi"}</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => { navigator.clipboard?.writeText(db.settings.upiId || ""); notify("UPI ID copied!", "success"); }}
+                        className="text-indigo-600 font-bold underline"
+                      >Copy</button>
+                    </div>
+
+                    <a href={upiDeepLink} className="block w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl text-xs font-bold">
+                      <i className="fas fa-mobile-screen mr-1"></i> Pay Directly via GPay / PhonePe
+                    </a>
+                  </div>
+
+                  <form onSubmit={handleUpiSubmit} className="space-y-3">
+                    <div>
+                      <label className="text-xs font-semibold text-slate-600 block mb-1">Enter UPI UTR / Reference Number:</label>
+                      <input type="text" required value={utrInput} onChange={(e) => setUtrInput(e.target.value)} placeholder="e.g. 434219801234" className="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm outline-none focus:border-indigo-500" />
+                    </div>
+                    <button disabled={submitting} className="w-full bg-slate-900 text-white py-3 rounded-xl text-xs font-bold">
+                      {submitting ? "Confirming..." : "Submit Payment & Stop Reminders"}
+                    </button>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* WEEKLY SCHEDULE MODAL */}
+            {showScheduleModal && (
+              <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                <div className="bg-white rounded-3xl w-full max-w-sm p-5 max-h-[85vh] overflow-y-auto space-y-4 fade-in">
+                  <div className="flex justify-between items-center">
+                    <h3 className="font-bold text-base text-slate-900">Weekly Split Schedule</h3>
+                    <button onClick={() => setShowScheduleModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
+                  </div>
+                  <div className="space-y-2">
+                    {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(day => (
+                      <div key={day} className="flex items-center justify-between gap-3">
+                        <span className="text-xs font-bold text-slate-700 w-24">{day}</span>
+                        <select value={schedDraft[day] || "Rest & Recovery"} onChange={(e) => setSchedDraft({ ...schedDraft, [day]: e.target.value })} className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium">
+                          {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => handleSaveSchedule(true)} disabled={submitting} className="flex-1 bg-indigo-600 text-white py-2.5 rounded-xl text-xs font-bold">Save Custom</button>
+                    <button onClick={() => handleSaveSchedule(false)} disabled={submitting} className="px-3 py-2.5 bg-slate-200 text-slate-700 rounded-xl text-xs font-bold">Auto-Suggest</button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // COMPONENT 3: ADMIN / COACH PORTAL
+    // =========================================================================
+    function AdminPortal({ admin, db, scriptUrl, onSetScriptUrl, apiCall, onSyncData, onLogout, notify }) {
+      const [activeTab, setActiveTab] = useState("dashboard");
+      const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+      const [searchQuery, setSearchQuery] = useState("");
+      const [selectedMemberId, setSelectedMemberId] = useState(null);
+      const [showAddModal, setShowAddModal] = useState(false);
+      const [reportMonth, setReportMonth] = useState(currentYearMonth());
+      const [busy, setBusy] = useState(false);
+
+      const [newMem, setNewMem] = useState({
+        name: "", phone: "", email: "", password: "1234",
+        joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true
+      });
+      const [noteInput, setNoteInput] = useState("");
+      const [trainerMuscle, setTrainerMuscle] = useState("Chest");
+      const [trainerLogNotes, setTrainerLogNotes] = useState("");
+
+      const [settingsForm, setSettingsForm] = useState(db.settings);
+      const [sheetUrlDraft, setSheetUrlDraft] = useState(scriptUrl);
+
+      useEffect(() => { setSettingsForm(db.settings); }, [db.settings]);
+
+      const selectedMember = useMemo(
+        () => db.members.find(m => m.id === selectedMemberId) || null,
+        [db.members, selectedMemberId]
+      );
+
+      const waBridgeEnabled = String(db.settings.enableWaBridge).toLowerCase() === "true";
+
+      const stats = useMemo(() => {
+        let dueSoonOrOverdue = 0, paidThisMonth = 0, ptMembers = 0, totalRev = 0;
+        db.members.forEach(m => {
+          const b = computeMemberBilling(m, db.settings);
+          if (b.isCurrentCyclePaid) paidThisMonth++;
+          if (b.paymentBadge === "Due Soon" || b.paymentBadge === "Overdue") dueSoonOrOverdue++;
+          if (m.hasPT) ptMembers++;
+          totalRev += b.totalPaid;
+        });
+        return { total: db.members.length, paidThisMonth, dueSoonOrOverdue, ptMembers, totalRev };
+      }, [db]);
+
+      const filteredMembers = useMemo(() => {
+        const q = searchQuery.toLowerCase();
+        return db.members.filter(m =>
+          m.name.toLowerCase().includes(q) || m.phone.includes(q) || m.email.toLowerCase().includes(q) || m.id.toLowerCase().includes(q)
+        );
+      }, [db.members, searchQuery]);
+
+      const handleAddMember = async (e) => {
+        e.preventDefault(); setBusy(true);
+        const res = await apiCall("registerMember", { ...newMem, addedBy: "Admin" });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          setShowAddModal(false);
+          setNewMem({ name: "", phone: "", email: "", password: "1234", joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true });
+          notify("Member saved directly to Google Sheets!", "success");
+        } else notify(res.error || "Failed to add member", "error");
+      };
+
+      const handleDeleteMember = async (id, name) => {
+        if (!window.confirm(`Permanently delete ${name} from App & Google Sheets?`)) return;
+        setBusy(true);
+        const res = await apiCall("deleteMember", { id });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          if (selectedMemberId === id) setSelectedMemberId(null);
+          notify(`${name} deleted from Google Sheets.`, "success");
+        }
+      };
+
+      const handleTogglePT = async (memberId, nextHasPT) => {
+        setBusy(true);
+        const res = await apiCall("toggleMemberPT", { memberId, hasPT: nextHasPT });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          notify(
+            nextHasPT
+              ? `PT Activated (+₹${db.settings.ptMonthlyFee}/mo) — synced to Sheet!`
+              : `PT Cancelled — upcoming unpaid months will charge Gym Only (₹${db.settings.monthlyFee}).`,
+            "success"
+          );
+        }
+      };
+
+      const handleToggleMonthPaid = async (member, billingMonth, makePaid, overridePT) => {
+        setBusy(true);
+        const includePT = overridePT !== undefined ? overridePT : isPTActiveForMonth(member, billingMonth);
+        const res = await apiCall("toggleMonthPaid", {
+          memberId: member.id, billingMonth, paid: makePaid, includePT,
+          method: "Admin Tick", markedBy: admin.name
+        });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          notify(makePaid ? `${formatMonthLabel(billingMonth)} marked PAID (Reminders OFF).` : `${formatMonthLabel(billingMonth)} marked Unpaid.`, "success");
+        }
+      };
+
+      const handleAddCoachNote = async (e) => {
+        e.preventDefault();
+        if (!noteInput.trim() || !selectedMember) return;
+        setBusy(true);
+        const res = await apiCall("addCoachNote", { memberId: selectedMember.id, text: noteInput.trim(), author: "Coach Kunal" });
+        setBusy(false);
+        if (res.ok) { onSyncData(res.data); setNoteInput(""); notify("Note posted to client profile!", "success"); }
+      };
+
+      const handleTrainerLogWorkout = async (e) => {
+        e.preventDefault();
+        if (!selectedMember) return;
+        setBusy(true);
+        const res = await apiCall("logWorkout", {
+          memberId: selectedMember.id,
+          muscleGroup: trainerMuscle,
+          notes: trainerLogNotes.trim() || WORKOUT_SPLITS[trainerMuscle].exercises.join(", "),
+          loggedBy: "Coach Kunal"
+        });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          setTrainerLogNotes("");
+          notify(`Logged ${trainerMuscle} workout on ${selectedMember.name}'s profile!`, "success");
+        }
+      };
+
+      // Smart WhatsApp Remind: Auto-sends via Baileys Bridge if toggle is ON, else opens 1-click wa.me!
+      const handleWhatsAppRemind = async (member) => {
+        const b = computeMemberBilling(member, db.settings);
+        const planText = b.nextBreakdown.hasPT ? "Gym + PT" : "Gym Membership";
+        const msg = `Hi ${member.name}, gentle reminder from ${db.settings.gymName}: Your upcoming ${planText} fee of ₹${b.nextFee} is due on ${b.nextDueStr}. UPI: ${db.settings.upiId || "at reception"}. If already paid, kindly ignore this message.`;
+
+        if (waBridgeEnabled && scriptUrl) {
+          setBusy(true);
+          const res = await apiCall("sendSingleWhatsApp", { phone: member.phone, message: msg });
+          setBusy(false);
+          if (res.ok) return notify(res.message, "success");
+          notify(`${res.error} — opening WhatsApp manually instead.`, "error");
         }
 
-        // Render App
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
-    </script>
+        const cleanPhone = member.phone.replace(/\D/g, "");
+        const fullPhone = cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone;
+        window.open(`https://wa.me/${fullPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+      };
+
+      const handleQrUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const compressed = await compressQrImage(file);
+          setSettingsForm(prev => ({ ...prev, paymentQrImage: compressed }));
+          notify("QR image loaded! Click 'Save All Settings' to sync to Google Sheets.", "success");
+        } catch {
+          notify("Could not read image file.", "error");
+        }
+      };
+
+      const handleSaveSettings = async (e) => {
+        e.preventDefault(); setBusy(true);
+        onSetScriptUrl(sheetUrlDraft.trim());
+        const res = await apiCall("saveSettings", { settings: settingsForm });
+        setBusy(false);
+        if (res.ok) { onSyncData(res.data); notify("Settings, QR & pricing synced to Google Sheets!", "success"); }
+        else notify(res.error || "Save failed", "error");
+      };
+
+      const handleTestBridge = async () => {
+        if (!scriptUrl) return notify("Connect your Google Apps Script URL first.", "error");
+        setBusy(true);
+        const res = await apiCall("testWhatsAppBridge", {
+          waBridgeUrl: settingsForm.waBridgeUrl,
+          waBridgeSecret: settingsForm.waBridgeSecret,
+          adminWhatsapp: settingsForm.adminWhatsapp,
+          gymName: settingsForm.gymName
+        });
+        setBusy(false);
+        notify(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+      };
+
+      const downloadExcelReport = () => {
+        const rows = db.members.map(m => {
+          const b = computeMemberBilling(m, db.settings);
+          return {
+            "Member ID": m.id,
+            "Name": m.name,
+            "Phone": m.phone,
+            "Email": m.email,
+            "Coming Since": m.joinDate,
+            "Current Plan": m.hasPT ? "Gym + PT" : "Gym Only",
+            [`Coming in ${formatMonthLabel(reportMonth)}`]: b.paidMonths.includes(reportMonth) ? "YES" : "NO",
+            "Status": b.paymentBadge,
+            "Next Due Date": b.nextDueStr,
+            "Next Fee (INR)": b.nextFee,
+            "Months Paid": b.paidMonths.map(formatMonthLabel).join(", ") || "None",
+            "PT Months": (m.ptMonths || []).map(formatMonthLabel).join(", ") || "None",
+            "Skipped Months": b.skippedMonths.map(formatMonthLabel).join(", ") || "None",
+            "Total Paid (INR)": b.totalPaid
+          };
+        });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, `Report ${reportMonth}`);
+        if (db.payments?.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.payments), "Payments");
+        if (db.workoutLogs?.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(db.workoutLogs), "WorkoutLogs");
+        XLSX.writeFile(wb, `${(db.settings.gymName || "FitSphere").replace(/\s+/g, "_")}_${reportMonth}.xlsx`);
+        notify("Excel report (.xlsx) downloaded!", "success");
+      };
+
+      const shareReportOnWhatsApp = async () => {
+        const comingCount = db.members.filter(m => (m.paidMonths || []).includes(reportMonth)).length;
+        const skippedCount = db.members.filter(m => computeMemberBilling(m, db.settings).skippedMonths.length > 0).length;
+        const text =
+          `📊 *${db.settings.gymName} Report (${formatMonthLabel(reportMonth)})*\n` +
+          `• Total Members: ${db.members.length}\n` +
+          `• PT Active Members: ${stats.ptMembers}\n` +
+          `• Paid & Coming: ${comingCount}\n` +
+          `• With Skipped Months: ${skippedCount}\n` +
+          `• Cumulative Revenue: ₹${stats.totalRev.toLocaleString("en-IN")}`;
+
+        if (waBridgeEnabled && scriptUrl) {
+          setBusy(true);
+          const res = await apiCall("sendSingleWhatsApp", { phone: db.settings.adminWhatsapp, message: text });
+          setBusy(false);
+          if (res.ok) return notify("WhatsApp summary sent automatically to Admin!", "success");
+        }
+        const adminWa = (db.settings.adminWhatsapp || "").replace(/\D/g, "");
+        window.open(`https://wa.me/${adminWa}?text=${encodeURIComponent(text)}`, "_blank");
+      };
+
+      const navItems = [
+        { id: "dashboard", icon: "fa-chart-pie", label: "Dashboard" },
+        { id: "members", icon: "fa-users", label: "Members & PT" },
+        { id: "reports", icon: "fa-file-excel", label: "Monthly Reports" },
+        { id: "settings", icon: "fa-sliders", label: "Pricing, QR & Bridge" }
+      ];
+
+      return (
+        <div className="min-h-screen bg-slate-100 flex flex-col md:flex-row">
+          {/* Mobile Header + Hamburger */}
+          <header className="md:hidden bg-slate-950 text-white px-4 py-3.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center"><i className="fas fa-dumbbell text-sm"></i></div>
+              <span className="font-bold text-base">{db.settings.gymName}</span>
+            </div>
+            <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-white">
+              <i className={`fas ${mobileMenuOpen ? "fa-times" : "fa-bars"} text-lg`}></i>
+            </button>
+          </header>
+
+          {mobileMenuOpen && <div onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 bg-black/50 z-40 md:hidden"></div>}
+
+          <aside className={`fixed md:sticky top-0 left-0 h-screen w-64 bg-slate-950 text-white flex flex-col z-50 transition-transform duration-200 ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
+            <div className="p-6 border-b border-slate-800 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center"><i className="fas fa-dumbbell"></i></div>
+              <div>
+                <h1 className="font-bold text-base leading-tight truncate max-w-[140px]">{db.settings.gymName}</h1>
+                <p className="text-[10px] text-emerald-400">
+                  {waBridgeEnabled ? "WA Auto-Bridge: ON" : "WA Mode: 1-Click Built-in"}
+                </p>
+              </div>
+            </div>
+            <nav className="flex-1 p-4 space-y-1.5">
+              {navItems.map(item => (
+                <button key={item.id} onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition ${activeTab === item.id ? "bg-indigo-600 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}>
+                  <i className={`fas ${item.icon} w-5 text-center`}></i> {item.label}
+                </button>
+              ))}
+            </nav>
+            <div className="p-4 border-t border-slate-800 space-y-2">
+              <div className="px-3 py-2 bg-slate-900 rounded-xl">
+                <p className="text-xs font-bold truncate">{admin.name}</p>
+                <p className="text-[10px] text-slate-400 truncate">{admin.email}</p>
+              </div>
+              <button onClick={onLogout} className="w-full py-2 text-xs font-bold text-rose-400 hover:bg-rose-500/10 rounded-lg">
+                <i className="fas fa-sign-out-alt mr-1"></i> Sign Out
+              </button>
+            </div>
+          </aside>
+
+          <main className="flex-1 p-4 md:p-8 overflow-x-hidden">
+            {/* DASHBOARD */}
+            {activeTab === "dashboard" && (
+              <div className="space-y-6 fade-in">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-900">Dashboard</h2>
+                    <p className="text-xs text-slate-500">
+                      1st Mo: ₹{db.settings.firstMonthFee} • Monthly: ₹{db.settings.monthlyFee} • PT Add-on: +₹{db.settings.ptMonthlyFee}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        const res = await apiCall("triggerRemindersNow", {});
+                        setBusy(false);
+                        notify(res.ok ? res.summary : "Connect Sheet URL first.", res.ok ? "success" : "error");
+                      }}
+                      className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-bold"
+                    >
+                      <i className="fas fa-bell mr-1"></i> Run Reminders Now
+                    </button>
+                    <button onClick={() => setShowAddModal(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-bold">
+                      <i className="fas fa-user-plus mr-1"></i> Add Member
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                  {[
+                    { label: "Total Members", value: stats.total, icon: "fa-users", color: "text-indigo-600 bg-indigo-100" },
+                    { label: "Paid This Month", value: stats.paidThisMonth, icon: "fa-check-circle", color: "text-emerald-600 bg-emerald-100" },
+                    { label: "Active PT Clients", value: stats.ptMembers, icon: "fa-dumbbell", color: "text-amber-600 bg-amber-100" },
+                    { label: "Total Revenue", value: `₹${stats.totalRev.toLocaleString("en-IN")}`, icon: "fa-indian-rupee-sign", color: "text-purple-600 bg-purple-100" }
+                  ].map((c, idx) => (
+                    <div key={idx} className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center mb-3 ${c.color}`}><i className={`fas ${c.icon}`}></i></div>
+                      <p className="text-2xl font-extrabold text-slate-900">{c.value}</p>
+                      <p className="text-xs font-medium text-slate-500">{c.label}</p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                  <h3 className="font-bold text-slate-900 mb-4">Quick Fee & PT Checkpoints</h3>
+                  <div className="space-y-3">
+                    {db.members.map(m => {
+                      const b = computeMemberBilling(m, db.settings);
+                      return (
+                        <div key={m.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-sm text-slate-900">{m.name}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${m.hasPT ? "bg-purple-100 text-purple-700" : "bg-slate-200 text-slate-600"}`}>
+                                {m.hasPT ? "Gym + PT" : "Gym Only"}
+                              </span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${b.paymentBadge === "Paid" ? "bg-emerald-100 text-emerald-700" : b.paymentBadge === "Due Soon" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700"}`}>
+                                {b.paymentBadge}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">Next Due: <strong>{b.nextDueStr}</strong> (₹{b.nextFee}) • Skipped: {b.skippedMonths.length}</p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              onClick={() => handleToggleMonthPaid(m, b.curYM, !b.isCurrentCyclePaid)}
+                              className={`px-3 py-1.5 rounded-lg text-xs font-bold ${b.isCurrentCyclePaid ? "bg-emerald-600 text-white" : "bg-white border border-emerald-600 text-emerald-700"}`}
+                            >
+                              {b.isCurrentCyclePaid ? "✓ Paid (No Alert)" : `Tick Paid (${formatMonthLabel(b.curYM)})`}
+                            </button>
+                            {!b.isCurrentCyclePaid && (
+                              <button onClick={() => handleWhatsAppRemind(m)} className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white rounded-lg text-xs font-bold">
+                                <i className="fab fa-whatsapp mr-1"></i> {waBridgeEnabled ? "Auto-Send WA" : "Remind"}
+                              </button>
+                            )}
+                            <button onClick={() => setSelectedMemberId(m.id)} className="px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-bold">Profile</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* MEMBERS & PT TAB */}
+            {activeTab === "members" && (
+              <div className="space-y-5 fade-in">
+                <div className="flex flex-col sm:flex-row justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-900">Members & PT Plans</h2>
+                    <p className="text-xs text-slate-500">Toggle PT on/off or tick Paid — writes directly to Google Sheets.</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search..." className="px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs w-full sm:w-52" />
+                    <button onClick={() => setShowAddModal(true)} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap">+ Add Member</button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[820px] text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                          <th className="p-3.5">Member</th>
+                          <th className="p-3.5">PT Checkpoint</th>
+                          <th className="p-3.5">Next Due & Fee</th>
+                          <th className="p-3.5">Current Paid?</th>
+                          <th className="p-3.5">Skipped</th>
+                          <th className="p-3.5 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {filteredMembers.map(m => {
+                          const b = computeMemberBilling(m, db.settings);
+                          return (
+                            <tr key={m.id} className="hover:bg-slate-50">
+                              <td className="p-3.5">
+                                <p className="font-bold text-slate-900">{m.name}</p>
+                                <p className="text-[11px] text-slate-500">{m.phone} • Joined {m.joinDate}</p>
+                              </td>
+                              <td className="p-3.5">
+                                <label className="inline-flex items-center gap-2 cursor-pointer">
+                                  <input type="checkbox" checked={Boolean(m.hasPT)} onChange={(e) => handleTogglePT(m.id, e.target.checked)} className="w-4 h-4 accent-purple-600" />
+                                  <span className={`font-bold ${m.hasPT ? "text-purple-700" : "text-slate-500"}`}>
+                                    {m.hasPT ? `Gym + PT (+₹${db.settings.ptMonthlyFee})` : "Gym Only"}
+                                  </span>
+                                </label>
+                              </td>
+                              <td className="p-3.5">
+                                <p className="font-bold text-slate-800">{b.nextDueStr}</p>
+                                <p className="text-[11px] text-indigo-600 font-semibold">₹{b.nextFee.toLocaleString("en-IN")}</p>
+                              </td>
+                              <td className="p-3.5">
+                                <label className="inline-flex items-center gap-2 cursor-pointer">
+                                  <input type="checkbox" checked={b.isCurrentCyclePaid} onChange={(e) => handleToggleMonthPaid(m, b.curYM, e.target.checked)} className="w-4 h-4 accent-emerald-600" />
+                                  <span className={`font-bold ${b.isCurrentCyclePaid ? "text-emerald-700" : "text-rose-600"}`}>
+                                    {b.isCurrentCyclePaid ? "Paid (Alert Off)" : "Unpaid"}
+                                  </span>
+                                </label>
+                              </td>
+                              <td className="p-3.5 text-rose-600 font-semibold">
+                                {b.skippedMonths.length ? b.skippedMonths.map(formatMonthLabel).join(", ") : <span className="text-emerald-600">None</span>}
+                              </td>
+                              <td className="p-3.5 text-right space-x-1.5 whitespace-nowrap">
+                                <button onClick={() => setSelectedMemberId(m.id)} className="px-2.5 py-1.5 bg-indigo-50 text-indigo-700 rounded-lg font-bold">Profile & Logbook</button>
+                                <button onClick={() => handleWhatsAppRemind(m)} className="px-2.5 py-1.5 bg-green-50 text-green-700 rounded-lg font-bold"><i className="fab fa-whatsapp"></i></button>
+                                <button onClick={() => handleDeleteMember(m.id, m.name)} className="px-2.5 py-1.5 bg-rose-50 text-rose-600 rounded-lg font-bold"><i className="fas fa-trash"></i></button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* REPORTS TAB */}
+            {activeTab === "reports" && (
+              <div className="space-y-6 fade-in">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-2xl font-bold text-slate-900">Monthly Sheet & Audit Report</h2>
+                    <p className="text-xs text-slate-500">Includes Gym vs PT history, paid months, join dates, and skipped months.</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold" />
+                    <button onClick={downloadExcelReport} className="bg-emerald-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fas fa-file-excel mr-1"></i> Download Excel</button>
+                    <button onClick={shareReportOnWhatsApp} className="bg-green-600 text-white px-4 py-2 rounded-xl text-xs font-bold"><i className="fab fa-whatsapp mr-1"></i> WhatsApp Summary</button>
+                    <button
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        const res = await apiCall("sendReportNow", { reportType: "On-Demand" });
+                        setBusy(false);
+                        notify(res.ok ? res.summary : "Connect Sheet URL first.", res.ok ? "success" : "error");
+                      }}
+                      className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold"
+                    >
+                      <i className="fas fa-envelope mr-1"></i> Email Sheet Now
+                    </button>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse min-w-[820px] text-xs">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase text-slate-500">
+                          <th className="p-3.5">Member</th>
+                          <th className="p-3.5">Joined</th>
+                          <th className="p-3.5">Active {formatMonthLabel(reportMonth)}?</th>
+                          <th className="p-3.5">Paid Months</th>
+                          <th className="p-3.5">PT Months</th>
+                          <th className="p-3.5">Skipped</th>
+                          <th className="p-3.5 text-right">Total Paid</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {db.members.map(m => {
+                          const b = computeMemberBilling(m, db.settings);
+                          const active = b.paidMonths.includes(reportMonth);
+                          return (
+                            <tr key={m.id}>
+                              <td className="p-3.5 font-bold">{m.name}<div className="text-[10px] font-normal text-slate-400">{m.phone}</div></td>
+                              <td className="p-3.5 text-slate-600">{m.joinDate}</td>
+                              <td className="p-3.5"><span className={`px-2 py-0.5 rounded-full font-bold ${active ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{active ? "YES" : "NO"}</span></td>
+                              <td className="p-3.5 text-emerald-700">{b.paidMonths.map(formatMonthLabel).join(", ") || "None"}</td>
+                              <td className="p-3.5 text-purple-700">{(m.ptMonths || []).map(formatMonthLabel).join(", ") || "None"}</td>
+                              <td className="p-3.5 text-rose-600">{b.skippedMonths.map(formatMonthLabel).join(", ") || "None"}</td>
+                              <td className="p-3.5 text-right font-bold">₹{b.totalPaid.toLocaleString("en-IN")}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SETTINGS TAB: WHITE-LABEL PRICING + QR UPLOAD + WHATSAPP BRIDGE TOGGLE */}
+            {activeTab === "settings" && (
+              <form onSubmit={handleSaveSettings} className="max-w-3xl space-y-6 fade-in">
+                {/* 1. Multi-Gym Custom Pricing */}
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-indian-rupee-sign text-indigo-600 mr-2"></i>Gym Branding & Custom Fee Rates</h2>
+                  <p className="text-xs text-slate-500">Every gym can set its own joining fee, recurring monthly fee, and Personal Training (PT) add-on fee.</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Gym Name</label>
+                      <input type="text" value={settingsForm.gymName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, gymName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Reminder Days Prior</label>
+                      <input type="number" value={settingsForm.reminderDaysPrior || "3"} onChange={(e) => setSettingsForm({ ...settingsForm, reminderDaysPrior: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">1st Month Joining Fee (₹)</label>
+                      <input type="number" value={settingsForm.firstMonthFee || "2000"} onChange={(e) => setSettingsForm({ ...settingsForm, firstMonthFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">2nd Month Onwards Fee (₹)</label>
+                      <input type="number" value={settingsForm.monthlyFee || "1000"} onChange={(e) => setSettingsForm({ ...settingsForm, monthlyFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-purple-700 block mb-1">Monthly Personal Training (PT) Add-on Fee (₹)</label>
+                      <input type="number" value={settingsForm.ptMonthlyFee || "3000"} onChange={(e) => setSettingsForm({ ...settingsForm, ptMonthlyFee: e.target.value })} className="w-full border border-purple-300 bg-purple-50/40 rounded-xl px-3.5 py-2.5 text-xs" />
+                      <p className="text-[11px] text-slate-400 mt-1">Example: If Gym is ₹{settingsForm.monthlyFee} and PT is ₹{settingsForm.ptMonthlyFee}, PT clients pay ₹{Number(settingsForm.monthlyFee || 0) + Number(settingsForm.ptMonthlyFee || 0)}/mo. Cancelling PT drops them back to ₹{settingsForm.monthlyFee}/mo.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. Payment UPI ID + Custom QR Upload */}
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-qrcode text-indigo-600 mr-2"></i>Payment UPI ID & Custom QR Code</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+                    <div className="space-y-3">
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">Gym UPI ID</label>
+                        <input type="text" value={settingsForm.upiId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, upiId: e.target.value })} placeholder="yourgym@okicici" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">Upload Merchant QR Image (PhonePe / GPay / Paytm)</label>
+                        <input type="file" accept="image/*" onChange={handleQrUpload} className="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+                        <p className="text-[11px] text-slate-400 mt-1">Auto-compressed to fit Google Sheets. Leave empty to auto-generate dynamic UPI QR from UPI ID.</p>
+                      </div>
+                      {settingsForm.paymentQrImage && (
+                        <button type="button" onClick={() => setSettingsForm({ ...settingsForm, paymentQrImage: "" })} className="text-xs font-bold text-rose-600 hover:underline">
+                          <i className="fas fa-trash mr-1"></i> Remove Uploaded QR (Use Dynamic UPI QR)
+                        </button>
+                      )}
+                    </div>
+                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-center">
+                      <p className="text-[11px] font-bold text-slate-500 mb-2">Client Payment QR Preview</p>
+                      <img
+                        src={settingsForm.paymentQrImage
+                          ? settingsForm.paymentQrImage
+                          : `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`}
+                        alt="QR Preview"
+                        className="w-36 h-36 object-contain mx-auto bg-white p-2 rounded-xl border border-slate-200"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* 3. WhatsApp Mode Toggle (Self-Hosted Node.js Baileys Bridge vs Built-in) */}
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-lg font-bold text-slate-900"><i className="fab fa-whatsapp text-green-600 mr-2"></i>WhatsApp Automation Mode</h2>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Toggle ON to send 100% automated reminders via your Self-Hosted Node.js (Baileys) Bridge. Toggle OFF to use the built-in 1-Click WhatsApp + Auto Email mode.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSettingsForm({ ...settingsForm, enableWaBridge: String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "false" : "true" })}
+                      className={`w-14 h-8 rounded-full transition relative shrink-0 ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-600" : "bg-slate-300"}`}
+                    >
+                      <span className={`absolute top-1 w-6 h-6 bg-white rounded-full shadow transition-all ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "left-7" : "left-1"}`}></span>
+                    </button>
+                  </div>
+
+                  <div className={`p-3 rounded-xl text-xs font-semibold ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-50 text-green-800 border border-green-200" : "bg-slate-100 text-slate-700"}`}>
+                    {String(settingsForm.enableWaBridge).toLowerCase() === "true"
+                      ? "ACTIVE: Self-Hosted Node.js Baileys Bridge (Automated Background WhatsApp)"
+                      : "ACTIVE: Built-in Mode (1-Click WhatsApp links + Automated Gmail Reminders)"}
+                  </div>
+
+                  {String(settingsForm.enableWaBridge).toLowerCase() === "true" && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 fade-in">
+                      <div className="sm:col-span-2">
+                        <label className="text-xs font-bold text-slate-700 block mb-1">Node.js Bridge Endpoint URL</label>
+                        <input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="https://your-wa-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                      </div>
+                      <div>
+                        <label className="text-xs font-bold text-slate-700 block mb-1">Bridge Secret API Key</label>
+                        <input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                      </div>
+                      <div className="flex items-end">
+                        <button type="button" disabled={busy} onClick={handleTestBridge} className="w-full bg-green-600 hover:bg-green-700 text-white py-2.5 rounded-xl text-xs font-bold">
+                          <i className="fab fa-whatsapp mr-1"></i> Send Test Message to Admin
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. Backend & Contacts */}
+                <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-4">
+                  <h2 className="text-lg font-bold text-slate-900"><i className="fas fa-database text-indigo-600 mr-2"></i>Google Sheet, Admin Contacts & AI Key</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Google Apps Script Web App URL</label>
+                      <input type="url" value={sheetUrlDraft} onChange={(e) => setSheetUrlDraft(e.target.value)} placeholder="https://script.google.com/macros/s/.../exec" className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Admin Report Email</label>
+                      <input type="email" value={settingsForm.adminEmail || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminEmail: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Admin WhatsApp (with 91)</label>
+                      <input type="text" value={settingsForm.adminWhatsapp || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminWhatsapp: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="text-xs font-bold text-slate-700 block mb-1">Optional: Free Gemini API Key (For Live AI Coach)</label>
+                      <input type="password" value={settingsForm.geminiApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, geminiApiKey: e.target.value })} placeholder="AIza..." className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                    </div>
+                  </div>
+                </div>
+
+                <button disabled={busy} className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3.5 rounded-xl text-sm font-bold shadow-lg">
+                  {busy ? "Saving to Google Sheet..." : "Save All Settings"}
+                </button>
+              </form>
+            )}
+          </main>
+
+          {/* MODAL: ADD MEMBER (WITH PT & PAID CHECKPOINTS) */}
+          {showAddModal && (
+            <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+              <form onSubmit={handleAddMember} className="bg-white rounded-3xl w-full max-w-md p-6 space-y-4 fade-in">
+                <div className="flex justify-between items-center">
+                  <h3 className="font-bold text-lg text-slate-900">Add New Member</h3>
+                  <button type="button" onClick={() => setShowAddModal(false)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
+                </div>
+                <div className="space-y-3">
+                  <input type="text" required placeholder="Full Name" value={newMem.name} onChange={(e) => setNewMem({ ...newMem, name: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  <input type="tel" required placeholder="WhatsApp Number (10 digits)" value={newMem.phone} onChange={(e) => setNewMem({ ...newMem, phone: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  <input type="email" required placeholder="Email Address" value={newMem.email} onChange={(e) => setNewMem({ ...newMem, email: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500">Join Date</label>
+                      <input type="date" required value={newMem.joinDate} onChange={(e) => setNewMem({ ...newMem, joinDate: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-500">Client PIN</label>
+                      <input type="text" required value={newMem.password} onChange={(e) => setNewMem({ ...newMem, password: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-bold text-purple-800 bg-purple-50 p-3 rounded-xl border border-purple-200 cursor-pointer">
+                    <input type="checkbox" checked={newMem.hasPT} onChange={(e) => setNewMem({ ...newMem, hasPT: e.target.checked })} className="w-4 h-4 accent-purple-600" />
+                    Include Personal Training (+₹{db.settings.ptMonthlyFee}/mo)
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-bold text-emerald-800 bg-emerald-50 p-3 rounded-xl border border-emerald-200 cursor-pointer">
+                    <input type="checkbox" checked={newMem.markFirstMonthPaid} onChange={(e) => setNewMem({ ...newMem, markFirstMonthPaid: e.target.checked })} className="w-4 h-4 accent-emerald-600" />
+                    Mark 1st Month Paid (₹{Number(db.settings.firstMonthFee || 2000) + (newMem.hasPT ? Number(db.settings.ptMonthlyFee || 0) : 0)})
+                  </label>
+                </div>
+                <button disabled={busy} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold text-sm">
+                  {busy ? "Writing to Sheet..." : "Add Member"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* MODAL: MEMBER PROFILE + PT CHECKPOINT + MONTH BILLING + TRAINER WORKOUT LOGBOOK + NOTES */}
+          {selectedMember && (() => {
+            const b = computeMemberBilling(selectedMember, db.settings);
+            const monthsToDisplay = getMonthRange(b.joinYM, b.nextUnpaidYM);
+            const memberLogs = (db.workoutLogs || []).filter(l => String(l.memberId) === String(selectedMember.id));
+
+            return (
+              <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
+                <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-6 fade-in">
+                  <div className="flex justify-between items-start border-b border-slate-100 pb-4">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-indigo-600">{selectedMember.id} • Joined {selectedMember.joinDate}</span>
+                      <h3 className="text-xl font-bold text-slate-900">{selectedMember.name}</h3>
+                      <p className="text-xs text-slate-500">{selectedMember.phone} • {selectedMember.email}</p>
+                    </div>
+                    <button onClick={() => setSelectedMemberId(null)} className="w-8 h-8 bg-slate-100 rounded-full text-slate-500"><i className="fas fa-times"></i></button>
+                  </div>
+
+                  {/* PT Checkpoint Box */}
+                  <div className="flex items-center justify-between p-4 rounded-2xl bg-purple-50 border border-purple-200">
+                    <div>
+                      <p className="text-sm font-bold text-purple-950">Personal Training (PT) Checkpoint</p>
+                      <p className="text-xs text-purple-700">
+                        {selectedMember.hasPT
+                          ? `ON: Charged ₹${db.settings.monthlyFee} Gym + ₹${db.settings.ptMonthlyFee} PT = ₹${Number(db.settings.monthlyFee) + Number(db.settings.ptMonthlyFee)}/mo`
+                          : `OFF: Charged Gym Only (₹${db.settings.monthlyFee}/mo)`}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleTogglePT(selectedMember.id, !selectedMember.hasPT)}
+                      className={`px-4 py-2 rounded-xl text-xs font-bold transition ${selectedMember.hasPT ? "bg-purple-600 text-white" : "bg-white border border-purple-400 text-purple-700"}`}
+                    >
+                      {selectedMember.hasPT ? "PT Active (Cancel)" : "Enable PT"}
+                    </button>
+                  </div>
+
+                  {/* Month-by-Month Payment Checkboxes */}
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 mb-1">Month-by-Month Fee Tracker</h4>
+                    <p className="text-xs text-slate-500 mb-3">Tick any month once paid to write to Google Sheets and stop automated reminders.</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                      {monthsToDisplay.map(ym => {
+                        const isPaid = b.paidMonths.includes(ym);
+                        const fb = getFeeBreakdownForMonth(selectedMember, ym, db.settings);
+                        return (
+                          <label key={ym} className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between ${isPaid ? "bg-emerald-50 border-emerald-400" : "bg-slate-50 border-slate-200"}`}>
+                            <div>
+                              <p className="text-xs font-bold text-slate-900">{formatMonthLabel(ym)}</p>
+                              <p className="text-[10px] text-slate-600">₹{fb.total} {fb.hasPT ? "(+PT)" : "(Gym)"}</p>
+                            </div>
+                            <input type="checkbox" checked={isPaid} onChange={(e) => handleToggleMonthPaid(selectedMember, ym, e.target.checked, fb.hasPT)} className="w-4 h-4 accent-emerald-600" />
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Trainer Daily Workout Logbook */}
+                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                    <h4 className="text-sm font-bold text-slate-900"><i className="fas fa-dumbbell text-indigo-600 mr-1"></i> Log Today's Workout for {selectedMember.name}</h4>
+                    <form onSubmit={handleTrainerLogWorkout} className="space-y-2.5">
+                      <div className="flex gap-2">
+                        <select value={trainerMuscle} onChange={(e) => setTrainerMuscle(e.target.value)} className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-bold">
+                          {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                        <input
+                          type="text"
+                          value={trainerLogNotes}
+                          onChange={(e) => setTrainerLogNotes(e.target.value)}
+                          placeholder="Exercises, weights, reps (e.g. Bench 60kg 4x10)..."
+                          className="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs"
+                        />
+                        <button disabled={busy} className="bg-slate-900 text-white px-4 py-2 rounded-xl text-xs font-bold">Log</button>
+                      </div>
+                    </form>
+                    <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                      {memberLogs.length === 0 ? (
+                        <p className="text-xs text-slate-400">No workouts logged for this client yet.</p>
+                      ) : (
+                        memberLogs.slice(0, 6).map(l => (
+                          <div key={l.logId} className="bg-white p-2.5 rounded-xl border border-slate-200 text-xs flex justify-between gap-2">
+                            <div>
+                              <span className="font-bold text-indigo-700">{l.muscleGroup}:</span> <span className="text-slate-700">{l.notes}</span>
+                              <span className="text-[10px] text-slate-400 ml-1">({l.loggedBy})</span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 whitespace-nowrap">{l.date}</span>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Coach Notes */}
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900 mb-2">Coach Notes (Visible on Client Home Screen)</h4>
+                    <form onSubmit={handleAddCoachNote} className="flex gap-2 mb-3">
+                      <input type="text" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Write diet/form instructions..." className="flex-1 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs" />
+                      <button disabled={busy} className="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold">Post</button>
+                    </form>
+                    <div className="space-y-2 max-h-32 overflow-y-auto">
+                      {(selectedMember.coachNotes || []).map(n => (
+                        <div key={n.id} className="p-2.5 bg-indigo-50 border border-indigo-100 rounded-xl text-xs">
+                          <p className="text-slate-800">{n.text}</p>
+                          <p className="text-[10px] text-indigo-500 mt-0.5">{n.author} • {n.date}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      );
+    }
+
+    // =========================================================================
+    // ROOT APP (GOOGLE SHEETS LIVE SYNC + COMPLETE LOCAL FALLBACK)
+    // =========================================================================
+    function App() {
+      const [scriptUrl, setScriptUrl] = useState(() => localStorage.getItem("fitsphere_script_url") || DEFAULT_SCRIPT_URL);
+      const [db, setDb] = useState(() => {
+        try {
+          const cached = localStorage.getItem("fitsphere_local_db");
+          return cached ? JSON.parse(cached) : LOCAL_SEED_DB;
+        } catch { return LOCAL_SEED_DB; }
+      });
+      const [session, setSession] = useState(() => {
+        try { return JSON.parse(localStorage.getItem("fitsphere_session")); } catch { return null; }
+      });
+      const [toast, setToast] = useState(null);
+
+      const notify = (msg, type = "info") => {
+        setToast({ msg, type });
+        setTimeout(() => setToast(null), 3800);
+      };
+
+      const handleSetScriptUrl = (url) => {
+        setScriptUrl(url);
+        localStorage.setItem("fitsphere_script_url", url);
+      };
+
+      const syncDb = (newData) => {
+        if (!newData) return;
+        setDb(newData);
+        localStorage.setItem("fitsphere_local_db", JSON.stringify(newData));
+      };
+
+      useEffect(() => {
+        if (!scriptUrl) return;
+        fetch(`${scriptUrl}?action=getAllData`)
+          .then(r => r.json())
+          .then(res => { if (res.ok && res.data) syncDb(res.data); })
+          .catch(() => {});
+      }, [scriptUrl]);
+
+      const apiCall = async (action, payload = {}) => {
+        if (scriptUrl) {
+          try {
+            const resp = await fetch(scriptUrl, {
+              method: "POST",
+              redirect: "follow",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action, ...payload })
+            });
+            return await resp.json();
+          } catch {
+            return { ok: false, error: "Could not reach Google Sheets Web App URL. Verify 'Who has access: Anyone'." };
+          }
+        }
+
+        // Complete Local Fallback Engine
+        const nextDb = JSON.parse(JSON.stringify(db));
+
+        if (action === "adminLogin") {
+          const u = String(payload.username || "").trim().toLowerCase();
+          if ((u === "admin@fitgym.com" || u === "dodge.kunal@gmail.com") && payload.password === "Fitgym@2026") {
+            return { ok: true, admin: { email: u, name: "Kunal (Admin / Coach)", role: "admin" }, data: nextDb };
+          }
+          return { ok: false, error: "Invalid admin username or password." };
+        }
+        if (action === "clientLogin") {
+          const idf = String(payload.identifier || "").trim().toLowerCase();
+          const m = nextDb.members.find(x => (x.email.toLowerCase() === idf || x.phone === idf) && x.password === payload.password);
+          return m ? { ok: true, member: m, data: nextDb } : { ok: false, error: "Invalid login. Demo: rahul@example.com / 1234" };
+        }
+        if (action === "registerMember") {
+          const id = "MEM-" + Math.floor(1000 + Math.random() * 9000);
+          const firstM = (payload.joinDate || todayISO()).substring(0, 7);
+          const mem = {
+            id, name: payload.name, phone: payload.phone, email: payload.email,
+            password: payload.password || "1234", joinDate: payload.joinDate || todayISO(),
+            status: "Active", paidMonths: payload.markFirstMonthPaid ? [firstM] : [],
+            ptMonths: payload.hasPT ? [firstM] : [], hasPT: Boolean(payload.hasPT),
+            coachNotes: [], weeklySchedule: null, lastWorkoutMuscle: "", lastWorkoutDate: ""
+          };
+          nextDb.members.push(mem);
+          return { ok: true, member: mem, data: nextDb };
+        }
+        if (action === "toggleMemberPT") {
+          const m = nextDb.members.find(x => x.id === payload.memberId);
+          if (m) {
+            m.hasPT = Boolean(payload.hasPT);
+            m.ptMonths = m.ptMonths || [];
+            const cur = currentYearMonth();
+            if (m.hasPT && !m.paidMonths.includes(cur) && !m.ptMonths.includes(cur)) m.ptMonths.push(cur);
+            if (!m.hasPT) m.ptMonths = m.ptMonths.filter(ym => m.paidMonths.includes(ym));
+          }
+          return { ok: true, data: nextDb };
+        }
+        if (action === "deleteMember") {
+          nextDb.members = nextDb.members.filter(m => m.id !== payload.id);
+          return { ok: true, data: nextDb };
+        }
+        if (action === "toggleMonthPaid") {
+          const m = nextDb.members.find(x => x.id === payload.memberId);
+          if (m) {
+            m.ptMonths = m.ptMonths || [];
+            if (payload.paid) {
+              if (!m.paidMonths.includes(payload.billingMonth)) m.paidMonths.push(payload.billingMonth);
+              if (payload.includePT && !m.ptMonths.includes(payload.billingMonth)) m.ptMonths.push(payload.billingMonth);
+              if (payload.includePT === false) m.ptMonths = m.ptMonths.filter(x => x !== payload.billingMonth);
+            } else {
+              m.paidMonths = m.paidMonths.filter(x => x !== payload.billingMonth);
+            }
+            m.paidMonths.sort();
+            m.ptMonths.sort();
+          }
+          return { ok: true, data: nextDb };
+        }
+        if (action === "addCoachNote") {
+          const m = nextDb.members.find(x => x.id === payload.memberId);
+          if (m) {
+            m.coachNotes = m.coachNotes || [];
+            m.coachNotes.unshift({ id: "N-" + Date.now(), text: payload.text, author: payload.author || "Coach", date: new Date().toLocaleDateString("en-IN") });
+          }
+          return { ok: true, data: nextDb };
+        }
+        if (action === "logWorkout") {
+          const m = nextDb.members.find(x => x.id === payload.memberId);
+          if (m) { m.lastWorkoutMuscle = payload.muscleGroup; m.lastWorkoutDate = todayISO(); }
+          nextDb.workoutLogs = nextDb.workoutLogs || [];
+          nextDb.workoutLogs.unshift({
+            logId: "LOG-" + Date.now(), memberId: payload.memberId, date: todayISO(),
+            muscleGroup: payload.muscleGroup, notes: payload.notes || "", loggedBy: payload.loggedBy || "Client"
+          });
+          return { ok: true, data: nextDb };
+        }
+        if (action === "saveWeeklySchedule") {
+          const m = nextDb.members.find(x => x.id === payload.memberId);
+          if (m) m.weeklySchedule = payload.schedule;
+          return { ok: true, data: nextDb };
+        }
+        if (action === "toggleClassBooking") {
+          const c = nextDb.classes.find(x => x.id === payload.classId);
+          if (c) {
+            if (c.bookedMemberIds.includes(payload.memberId)) c.bookedMemberIds = c.bookedMemberIds.filter(id => id !== payload.memberId);
+            else c.bookedMemberIds.push(payload.memberId);
+          }
+          return { ok: true, data: nextDb };
+        }
+        if (action === "saveSettings") {
+          nextDb.settings = { ...nextDb.settings, ...payload.settings };
+          return { ok: true, data: nextDb };
+        }
+        return { ok: false, error: "Link your Google Sheets Web App URL first to run email/WhatsApp triggers." };
+      };
+
+      const handleLoginSuccess = (role, user, freshData) => {
+        if (freshData) syncDb(freshData);
+        const sess = { role, userId: user.id || user.email, user };
+        setSession(sess);
+        localStorage.setItem("fitsphere_session", JSON.stringify(sess));
+      };
+
+      const handleLogout = () => {
+        setSession(null);
+        localStorage.removeItem("fitsphere_session");
+      };
+
+      const currentMember = session?.role === "member"
+        ? db.members.find(m => m.id === session.userId) || session.user
+        : null;
+
+      return (
+        <>
+          {toast && (
+            <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl text-white fade-in ${
+              toast.type === "error" ? "bg-rose-600" : toast.type === "success" ? "bg-emerald-600" : "bg-slate-900"
+            }`}>{toast.msg}</div>
+          )}
+
+          {!session ? (
+            <AuthScreen scriptUrl={scriptUrl} onSetScriptUrl={handleSetScriptUrl} onLoginSuccess={handleLoginSuccess} apiCall={apiCall} notify={notify} />
+          ) : session.role === "admin" ? (
+            <AdminPortal admin={session.user} db={db} scriptUrl={scriptUrl} onSetScriptUrl={handleSetScriptUrl} apiCall={apiCall} onSyncData={syncDb} onLogout={handleLogout} notify={notify} />
+          ) : (
+            <ClientPortal member={currentMember} db={db} apiCall={apiCall} onSyncData={syncDb} onLogout={handleLogout} notify={notify} />
+          )}
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
 </body>
 </html>
