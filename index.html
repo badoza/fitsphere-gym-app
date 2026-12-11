@@ -40,10 +40,8 @@
   <script type="text/babel">
     const { useState, useEffect, useMemo } = React;
 
-    // =========================================================================
-    // PASTE YOUR GOOGLE APPS SCRIPT /exec WEB APP URL BELOW
-    // =========================================================================
-    const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzOQdhWk6UlhVWdeE3B6EVrEjs12CrRn-H_P8R_GtEhwwOKXU7ZXWkumv6VA8dr2kxYZA/exec";
+    // PASTE YOUR VERIFIED APPS SCRIPT /exec WEB APP URL BELOW:
+    const DEFAULT_SCRIPT_URL = "";
 
     const WORKOUT_SPLITS = {
       "Chest": { next: "Back", color: "bg-orange-500", icon: "fa-dumbbell", exercises: ["Flat Barbell Bench Press 4x10", "Incline Dumbbell Press 3x12", "Cable Chest Flyes 3x15", "Push-Ups / Dips 3xMax"] },
@@ -57,6 +55,11 @@
     };
     const MUSCLE_OPTIONS = Object.keys(WORKOUT_SPLITS);
     const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const ORDERED_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    const DEFAULT_WEEKLY_PLAN = {
+      Monday: "Chest", Tuesday: "Back", Wednesday: "Legs",
+      Thursday: "Shoulders", Friday: "Arms & Core", Saturday: "Cardio & Mobility", Sunday: "Rest & Recovery"
+    };
     const CLASS_COLORS = [
       { label: "Orange", value: "bg-orange-500" },
       { label: "Indigo", value: "bg-indigo-600" },
@@ -175,6 +178,12 @@
       return { mode: "Smart Auto-Suggest", todayMuscle: "Chest", doneToday: false, tomorrowMuscle: "Back" };
     };
 
+    const openManualWhatsApp = (phone, text) => {
+      const digits = String(phone || "").replace(/\D/g, "");
+      const full = digits.length === 10 ? "91" + digits : digits;
+      window.open(`https://wa.me/${full}?text=${encodeURIComponent(text)}`, "_blank");
+    };
+
     const triggerDeviceNotification = async (title, body) => {
       if (!("Notification" in window) || Notification.permission !== "granted") return false;
       try {
@@ -222,9 +231,6 @@
       reader.onerror = reject; reader.readAsDataURL(file);
     });
 
-    // =========================================================================
-    // CREATIVE BRAND ATTRIBUTION: DEVELOPED BY BADOZA (https://badoza.store)
-    // =========================================================================
     function BadozaBadge({ dark = false }) {
       return (
         <div className={`text-center py-3 ${dark ? "text-slate-400" : "text-slate-500"}`}>
@@ -503,12 +509,11 @@
       ]);
       const [chatInput, setChatInput] = useState("");
       const [aiTyping, setAiTyping] = useState(false);
+      const [schedDraft, setSchedDraft] = useState(() => member.weeklySchedule || DEFAULT_WEEKLY_PLAN);
 
-      const defaultSched = member.weeklySchedule || {
-        Monday: "Chest", Tuesday: "Back", Wednesday: "Legs",
-        Thursday: "Shoulders", Friday: "Arms & Core", Saturday: "Cardio & Mobility", Sunday: "Rest & Recovery"
-      };
-      const [schedDraft, setSchedDraft] = useState(defaultSched);
+      useEffect(() => {
+        setSchedDraft(member.weeklySchedule || DEFAULT_WEEKLY_PLAN);
+      }, [member.weeklySchedule]);
 
       const billing = useMemo(() => computeMemberBilling(member, db.settings), [member, db.settings]);
       const todaySplit = WORKOUT_SPLITS[workoutRec.todayMuscle] || WORKOUT_SPLITS["Chest"];
@@ -560,9 +565,12 @@
       const handleSubmitWorkoutLog = async (e) => {
         e.preventDefault(); setSubmitting(true);
         const res = await apiCall("logWorkout", {
-          memberId: member.id, muscleGroup: logMuscle,
+          memberId: member.id,
+          date: todayISO(),
+          muscleGroup: logMuscle,
           notes: logDetails.trim() || WORKOUT_SPLITS[logMuscle].exercises.join(", "),
-          loggedBy: member.name
+          loggedBy: member.name,
+          sendWhatsapp: false
         });
         setSubmitting(false);
         if (res.ok) { onSyncData(res.data); setLogDetails(""); notify(`Saved ${logMuscle}! Tomorrow: ${WORKOUT_SPLITS[logMuscle].next}.`, "success"); }
@@ -570,7 +578,11 @@
 
       const handleSaveSchedule = async (useCustom) => {
         setSubmitting(true);
-        const res = await apiCall("saveWeeklySchedule", { memberId: member.id, schedule: useCustom ? schedDraft : null });
+        const res = await apiCall("saveWeeklySchedule", {
+          memberId: member.id,
+          schedule: useCustom ? schedDraft : null,
+          sendWhatsapp: false
+        });
         setSubmitting(false);
         if (res.ok) { onSyncData(res.data); setShowScheduleModal(false); notify(useCustom ? "Weekly schedule saved!" : "Auto-Suggest enabled!", "success"); }
       };
@@ -929,7 +941,7 @@
                     <button onClick={() => setShowScheduleModal(false)} className="w-10 h-10 bg-slate-100 rounded-full"><i className="fas fa-times"></i></button>
                   </div>
                   <div className="space-y-2.5">
-                    {["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].map(day => (
+                    {ORDERED_DAYS.map(day => (
                       <div key={day} className="flex items-center justify-between gap-3">
                         <span className="text-sm font-bold w-28">{day}</span>
                         <select value={schedDraft[day] || "Rest & Recovery"} onChange={(e) => setSchedDraft({ ...schedDraft, [day]: e.target.value })} className="flex-1 bg-slate-100 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-semibold">
@@ -971,19 +983,40 @@
       const [newMem, setNewMem] = useState({ name: "", phone: "", email: "", password: "1234", joinDate: todayISO(), hasPT: false, markFirstMonthPaid: true });
       const [newCls, setNewCls] = useState({ name: "", time: "06:00 AM - 07:00 AM", duration: "60 Min", type: "Strength", instructor: "Coach " + coachName, totalSpots: "25", color: "bg-indigo-600" });
 
+      // Coach Profile Modal States (Note, Day-wise Logger, Day-wise Weekly Schedule)
       const [noteInput, setNoteInput] = useState("");
+      const [trainerLogDate, setTrainerLogDate] = useState(todayISO());
       const [trainerMuscle, setTrainerMuscle] = useState("Chest");
       const [trainerLogNotes, setTrainerLogNotes] = useState("");
+      const [coachSchedDraft, setCoachSchedDraft] = useState(DEFAULT_WEEKLY_PLAN);
+
       const [settingsForm, setSettingsForm] = useState(db.settings);
+      const [settingsDirty, setSettingsDirty] = useState(false);
       const [sheetUrlDraft, setSheetUrlDraft] = useState(scriptUrl);
 
+      const updateSettingField = (patch) => {
+        setSettingsDirty(true);
+        setSettingsForm(prev => ({ ...prev, ...patch }));
+      };
+
       useEffect(() => {
-        setSettingsForm(db.settings);
+        if (!settingsDirty) setSettingsForm(db.settings);
         setCoachAvail(String(db.settings.coachAvailable).toLowerCase() !== "false");
-      }, [db.settings]);
+      }, [db.settings, settingsDirty]);
 
       const selectedMember = useMemo(() => db.members.find(m => m.id === selectedMemberId) || null, [db.members, selectedMemberId]);
+
+      useEffect(() => {
+        if (selectedMember) {
+          setCoachSchedDraft(selectedMember.weeklySchedule || DEFAULT_WEEKLY_PLAN);
+          setTrainerLogDate(todayISO());
+          const rec = computeWorkoutRecommendation(selectedMember);
+          setTrainerMuscle(rec.todayMuscle || "Chest");
+        }
+      }, [selectedMemberId]);
+
       const waBridgeEnabled = String(db.settings.enableWaBridge).toLowerCase() === "true";
+      const formWaBridgeEnabled = String(settingsForm.enableWaBridge).toLowerCase() === "true";
 
       const stats = useMemo(() => {
         let paidThisMonth = 0, ptMembers = 0, totalRev = 0;
@@ -1072,26 +1105,79 @@
         if (res.ok) { onSyncData(res.data); notify(makePaid ? "Marked PAID (Reminders OFF)." : "Marked Unpaid.", "success"); }
       };
 
+      // POST COACH NOTE -> AUTO-SENDS TO MEMBER'S WHATSAPP
       const handleAddCoachNote = async (e) => {
         e.preventDefault();
         if (!noteInput.trim() || !selectedMember) return;
         setBusy(true);
-        const res = await apiCall("addCoachNote", { memberId: selectedMember.id, text: noteInput.trim(), author: "Coach " + coachName });
+        const text = noteInput.trim();
+        const res = await apiCall("addCoachNote", {
+          memberId: selectedMember.id,
+          text,
+          author: "Coach " + coachName,
+          sendWhatsapp: true
+        });
         setBusy(false);
-        if (res.ok) { onSyncData(res.data); setNoteInput(""); notify("Note posted to client app!", "success"); }
+        if (res.ok) {
+          onSyncData(res.data);
+          setNoteInput("");
+          if (res.waSent) {
+            notify(`Note posted to app & sent to ${selectedMember.name}'s WhatsApp!`, "success");
+          } else {
+            notify(`Note posted to app! (WA Bridge: ${res.waReason || "OFF"} — tap WA icon to send manually)`, "info");
+          }
+        }
       };
 
+      // LOG DAY-WISE WORKOUT FROM COACH END -> AUTO-SENDS TO MEMBER'S WHATSAPP
       const handleTrainerLogWorkout = async (e) => {
         e.preventDefault();
         if (!selectedMember) return;
         setBusy(true);
+        const details = trainerLogNotes.trim() || WORKOUT_SPLITS[trainerMuscle].exercises.join(", ");
         const res = await apiCall("logWorkout", {
-          memberId: selectedMember.id, muscleGroup: trainerMuscle,
-          notes: trainerLogNotes.trim() || WORKOUT_SPLITS[trainerMuscle].exercises.join(", "),
-          loggedBy: "Coach " + coachName
+          memberId: selectedMember.id,
+          date: trainerLogDate || todayISO(),
+          muscleGroup: trainerMuscle,
+          notes: details,
+          loggedBy: "Coach " + coachName,
+          sendWhatsapp: true
         });
         setBusy(false);
-        if (res.ok) { onSyncData(res.data); setTrainerLogNotes(""); notify("Workout logged for client!", "success"); }
+        if (res.ok) {
+          onSyncData(res.data);
+          setTrainerLogNotes("");
+          if (res.waSent) {
+            notify(`Logged ${trainerMuscle} (${trainerLogDate}) & sent to ${selectedMember.name}'s WhatsApp!`, "success");
+          } else {
+            notify(`Logged ${trainerMuscle} in app! (WA Bridge: ${res.waReason || "OFF"} — tap WA icon to send)`, "info");
+          }
+        }
+      };
+
+      // SAVE COACH'S DAY-WISE WEEKLY SCHEDULE (MON-SUN) -> AUTO-SENDS TO MEMBER'S WHATSAPP
+      const handleCoachSaveSchedule = async (useCustom) => {
+        if (!selectedMember) return;
+        setBusy(true);
+        const res = await apiCall("saveWeeklySchedule", {
+          memberId: selectedMember.id,
+          schedule: useCustom ? coachSchedDraft : null,
+          sendWhatsapp: true
+        });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          if (res.waSent) {
+            notify(
+              useCustom
+                ? `Weekly schedule saved & sent to ${selectedMember.name}'s WhatsApp!`
+                : `Switched to Auto-Suggest & notified ${selectedMember.name} on WhatsApp!`,
+              "success"
+            );
+          } else {
+            notify(`Weekly schedule saved in app! (WA Bridge: ${res.waReason || "OFF"})`, "info");
+          }
+        }
       };
 
       const handleWhatsAppRemind = async (member) => {
@@ -1104,16 +1190,39 @@
           setBusy(false);
           if (res.ok) return notify(res.message, "success");
         }
-        const cleanPhone = member.phone.replace(/\D/g, "");
-        window.open(`https://wa.me/${cleanPhone.length === 10 ? "91" + cleanPhone : cleanPhone}?text=${encodeURIComponent(msg)}`, "_blank");
+        openManualWhatsApp(member.phone, msg);
       };
 
       const handleQrUpload = async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
         const compressed = await compressQrImage(file);
-        setSettingsForm(prev => ({ ...prev, paymentQrImage: compressed }));
+        updateSettingField({ paymentQrImage: compressed });
         notify("QR loaded! Click 'Save All Settings' to sync.", "success");
+      };
+
+      const handleToggleWaBridge = async () => {
+        const nextVal = formWaBridgeEnabled ? "false" : "true";
+        const nextSettings = {
+          ...settingsForm,
+          enableWaBridge: nextVal,
+          waBridgeUrl: String(settingsForm.waBridgeUrl || "").trim(),
+          waBridgeSecret: String(settingsForm.waBridgeSecret || "").trim()
+        };
+        setSettingsForm(nextSettings);
+        setSettingsDirty(false);
+        setBusy(true);
+        const res = await apiCall("saveSettings", { settings: nextSettings });
+        setBusy(false);
+        if (res.ok) {
+          onSyncData(res.data);
+          notify(
+            nextVal === "true"
+              ? "WhatsApp Bridge ENABLED & saved to Google Sheets!"
+              : "WhatsApp Bridge turned OFF & saved.",
+            "success"
+          );
+        } else notify(res.error || "Could not save toggle state.", "error");
       };
 
       const handleSaveSettings = async (e) => {
@@ -1121,19 +1230,28 @@
         onSetScriptUrl(sheetUrlDraft.trim());
         const res = await apiCall("saveSettings", { settings: settingsForm });
         setBusy(false);
-        if (res.ok) { onSyncData(res.data); notify("Settings synced to Google Sheets!", "success"); }
-        else notify(res.error || "Save failed", "error");
+        if (res.ok) {
+          setSettingsDirty(false);
+          onSyncData(res.data);
+          notify("Settings synced to Google Sheets!", "success");
+        } else notify(res.error || "Save failed", "error");
       };
 
       const handleTestBridge = async () => {
         if (!scriptUrl) return notify("Connect Google Sheet URL first.", "error");
         setBusy(true);
         const res = await apiCall("testWhatsAppBridge", {
-          waBridgeUrl: settingsForm.waBridgeUrl, waBridgeSecret: settingsForm.waBridgeSecret,
-          adminWhatsapp: settingsForm.adminWhatsapp, gymName: settingsForm.gymName
+          waBridgeUrl: settingsForm.waBridgeUrl,
+          waBridgeSecret: settingsForm.waBridgeSecret,
+          adminWhatsapp: settingsForm.adminWhatsapp,
+          gymName: settingsForm.gymName
         });
         setBusy(false);
-        notify(res.ok ? res.message : res.error, res.ok ? "success" : "error");
+        if (res.ok) {
+          if (res.data) onSyncData(res.data);
+          setSettingsDirty(false);
+          notify(res.message, "success");
+        } else notify(res.error, "error");
       };
 
       const downloadExcelReport = () => {
@@ -1167,7 +1285,7 @@
           setBusy(false);
           if (res.ok) return notify("Sent to Admin WhatsApp!", "success");
         }
-        window.open(`https://wa.me/${(db.settings.adminWhatsapp || "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`, "_blank");
+        openManualWhatsApp(db.settings.adminWhatsapp, text);
       };
 
       const navItems = [
@@ -1305,7 +1423,7 @@
                           <div className="flex flex-wrap items-center gap-2">
                             <button onClick={() => handleToggleMonthPaid(m, b.curYM, !b.isCurrentCyclePaid)} className={`px-4 py-2.5 rounded-xl text-sm font-bold ${b.isCurrentCyclePaid ? "bg-emerald-600 text-white" : "bg-white border border-emerald-600 text-emerald-700"}`}>{b.isCurrentCyclePaid ? "✓ Paid" : "Tick Paid"}</button>
                             {!b.isCurrentCyclePaid && <button onClick={() => handleWhatsAppRemind(m)} className="px-4 py-2.5 bg-green-600 text-white rounded-xl text-sm font-bold"><i className="fab fa-whatsapp mr-1"></i> Remind</button>}
-                            <button onClick={() => setSelectedMemberId(m.id)} className="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold">Profile</button>
+                            <button onClick={() => setSelectedMemberId(m.id)} className="px-4 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-bold">Profile & Log</button>
                           </div>
                         </div>
                       );
@@ -1434,7 +1552,7 @@
                               </td>
                               <td className="p-4 text-rose-600 font-semibold">{b.skippedMonths.length ? b.skippedMonths.map(formatMonthLabel).join(", ") : <span className="text-emerald-600">None</span>}</td>
                               <td className="p-4 text-right space-x-2 whitespace-nowrap">
-                                <button onClick={() => setSelectedMemberId(m.id)} className="px-3.5 py-2 bg-indigo-50 text-indigo-700 rounded-xl font-bold">Profile</button>
+                                <button onClick={() => setSelectedMemberId(m.id)} className="px-3.5 py-2 bg-indigo-50 text-indigo-700 rounded-xl font-bold">Profile & Log</button>
                                 <button onClick={() => handleWhatsAppRemind(m)} className="px-3.5 py-2 bg-green-50 text-green-700 rounded-xl font-bold"><i className="fab fa-whatsapp"></i></button>
                                 <button onClick={() => handleDeleteMember(m.id, m.name)} className="px-3.5 py-2 bg-rose-50 text-rose-600 rounded-xl font-bold"><i className="fas fa-trash"></i></button>
                               </td>
@@ -1493,12 +1611,12 @@
                 <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
                   <h2 className="text-lg font-extrabold">Gym Branding, Coach & Fee Rates</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div><label className="text-xs font-bold block mb-1">Gym Name</label><input type="text" value={settingsForm.gymName || ""} onChange={(e) => setSettingsForm({ ...settingsForm, gymName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">Head Coach Name</label><input type="text" value={settingsForm.coachName || "Saifullah"} onChange={(e) => setSettingsForm({ ...settingsForm, coachName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">1st Month Joining Fee (₹)</label><input type="number" value={settingsForm.firstMonthFee || "2000"} onChange={(e) => setSettingsForm({ ...settingsForm, firstMonthFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">2nd Month Onwards Fee (₹)</label><input type="number" value={settingsForm.monthlyFee || "1000"} onChange={(e) => setSettingsForm({ ...settingsForm, monthlyFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold text-purple-700 block mb-1">Monthly PT Add-on Fee (₹)</label><input type="number" value={settingsForm.ptMonthlyFee || "3000"} onChange={(e) => setSettingsForm({ ...settingsForm, ptMonthlyFee: e.target.value })} className="w-full border border-purple-300 bg-purple-50/40 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">Reminder Days Prior</label><input type="number" value={settingsForm.reminderDaysPrior || "3"} onChange={(e) => setSettingsForm({ ...settingsForm, reminderDaysPrior: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Gym Name</label><input type="text" value={settingsForm.gymName || ""} onChange={(e) => updateSettingField({ gymName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Head Coach Name</label><input type="text" value={settingsForm.coachName || "Saifullah"} onChange={(e) => updateSettingField({ coachName: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">1st Month Joining Fee (₹)</label><input type="number" value={settingsForm.firstMonthFee || "2000"} onChange={(e) => updateSettingField({ firstMonthFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">2nd Month Onwards Fee (₹)</label><input type="number" value={settingsForm.monthlyFee || "1000"} onChange={(e) => updateSettingField({ monthlyFee: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold text-purple-700 block mb-1">Monthly PT Add-on Fee (₹)</label><input type="number" value={settingsForm.ptMonthlyFee || "3000"} onChange={(e) => updateSettingField({ ptMonthlyFee: e.target.value })} className="w-full border border-purple-300 bg-purple-50/40 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Reminder Days Prior</label><input type="number" value={settingsForm.reminderDaysPrior || "3"} onChange={(e) => updateSettingField({ reminderDaysPrior: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                   </div>
                 </div>
 
@@ -1506,9 +1624,9 @@
                   <h2 className="text-lg font-extrabold">Payment UPI ID & QR Upload</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
                     <div className="space-y-3">
-                      <div><label className="text-xs font-bold block mb-1">UPI ID</label><input type="text" value={settingsForm.upiId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, upiId: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                      <div><label className="text-xs font-bold block mb-1">UPI ID</label><input type="text" value={settingsForm.upiId || ""} onChange={(e) => updateSettingField({ upiId: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                       <div><label className="text-xs font-bold block mb-1">Upload Merchant QR Image</label><input type="file" accept="image/*" onChange={handleQrUpload} className="w-full text-sm" /></div>
-                      {settingsForm.paymentQrImage && <button type="button" onClick={() => setSettingsForm({ ...settingsForm, paymentQrImage: "" })} className="text-sm font-bold text-rose-600 underline">Remove Uploaded QR</button>}
+                      {settingsForm.paymentQrImage && <button type="button" onClick={() => updateSettingField({ paymentQrImage: "" })} className="text-sm font-bold text-rose-600 underline">Remove Uploaded QR</button>}
                     </div>
                     <div className="bg-slate-50 border rounded-2xl p-4 text-center">
                       <img src={settingsForm.paymentQrImage ? settingsForm.paymentQrImage : `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`upi://pay?pa=${settingsForm.upiId || "fitgym@upi"}&pn=${settingsForm.gymName || "Gym"}&cu=INR`)}`} alt="QR" className="w-40 h-40 object-contain mx-auto bg-white p-2 rounded-xl border" />
@@ -1522,25 +1640,35 @@
                     <p className="text-xs text-slate-500 mt-1">Paste your OneSignal App ID and App API Key (`os_v2_app_...`) from OneSignal → API keys and IDs.</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div><label className="text-xs font-bold block mb-1">OneSignal App ID</label><input type="text" value={settingsForm.oneSignalAppId || ""} onChange={(e) => setSettingsForm({ ...settingsForm, oneSignalAppId: e.target.value })} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">OneSignal App API Key</label><input type="password" value={settingsForm.oneSignalApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, oneSignalApiKey: e.target.value })} placeholder="os_v2_app_..." className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">OneSignal App ID</label><input type="text" value={settingsForm.oneSignalAppId || ""} onChange={(e) => updateSettingField({ oneSignalAppId: e.target.value })} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">OneSignal App API Key</label><input type="password" value={settingsForm.oneSignalApiKey || ""} onChange={(e) => updateSettingField({ oneSignalApiKey: e.target.value })} placeholder="os_v2_app_..." className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                   </div>
                 </div>
 
                 <div className="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h2 className="text-lg font-extrabold">Self-Hosted Node.js WhatsApp Bridge</h2>
-                      <p className="text-xs text-slate-500">ON = Auto-send via Baileys Bridge. OFF = 1-Click built-in WhatsApp.</p>
+                      <h2 className="text-lg font-extrabold flex items-center gap-2">
+                        Self-Hosted Node.js WhatsApp Bridge
+                        <span className={`text-xs px-2.5 py-0.5 rounded-full ${formWaBridgeEnabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}>
+                          {formWaBridgeEnabled ? "ON (Saved)" : "OFF"}
+                        </span>
+                      </h2>
+                      <p className="text-xs text-slate-500 mt-0.5">ON = Auto-send Coach Logs, Notes, Schedules & Reminders via Baileys Bridge.</p>
                     </div>
-                    <button type="button" onClick={() => setSettingsForm({ ...settingsForm, enableWaBridge: String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "false" : "true" })} className={`w-16 h-9 rounded-full transition relative shrink-0 ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "bg-green-600" : "bg-slate-300"}`}>
-                      <span className={`absolute top-1 w-7 h-7 bg-white rounded-full shadow transition-all ${String(settingsForm.enableWaBridge).toLowerCase() === "true" ? "left-8" : "left-1"}`}></span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={handleToggleWaBridge}
+                      className={`w-16 h-9 rounded-full transition relative shrink-0 ${formWaBridgeEnabled ? "bg-green-600" : "bg-slate-300"}`}
+                    >
+                      <span className={`absolute top-1 w-7 h-7 bg-white rounded-full shadow transition-all ${formWaBridgeEnabled ? "left-8" : "left-1"}`}></span>
                     </button>
                   </div>
-                  {String(settingsForm.enableWaBridge).toLowerCase() === "true" && (
+                  {formWaBridgeEnabled && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 fade-in">
-                      <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Bridge URL (/send)</label><input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeUrl: e.target.value })} placeholder="https://your-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                      <div><label className="text-xs font-bold block mb-1">Bridge Secret Key</label><input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => setSettingsForm({ ...settingsForm, waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                      <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Bridge URL (/send)</label><input type="url" value={settingsForm.waBridgeUrl || ""} onChange={(e) => updateSettingField({ waBridgeUrl: e.target.value })} placeholder="https://your-bridge.onrender.com/send" className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                      <div><label className="text-xs font-bold block mb-1">Bridge Secret Key</label><input type="password" value={settingsForm.waBridgeSecret || ""} onChange={(e) => updateSettingField({ waBridgeSecret: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                       <div className="flex items-end"><button type="button" disabled={busy} onClick={handleTestBridge} className="w-full bg-green-600 text-white py-3 rounded-xl text-sm font-bold">Test Bridge</button></div>
                     </div>
                   )}
@@ -1550,9 +1678,9 @@
                   <h2 className="text-lg font-extrabold">Google Sheet & Contacts</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Apps Script Web App URL (/exec)</label><input type="url" value={sheetUrlDraft} onChange={(e) => setSheetUrlDraft(e.target.value)} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">Admin Email</label><input type="email" value={settingsForm.adminEmail || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminEmail: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div><label className="text-xs font-bold block mb-1">Admin WhatsApp (91...)</label><input type="text" value={settingsForm.adminWhatsapp || ""} onChange={(e) => setSettingsForm({ ...settingsForm, adminWhatsapp: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
-                    <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Gemini API Key (Optional)</label><input type="password" value={settingsForm.geminiApiKey || ""} onChange={(e) => setSettingsForm({ ...settingsForm, geminiApiKey: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Admin Email</label><input type="email" value={settingsForm.adminEmail || ""} onChange={(e) => updateSettingField({ adminEmail: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div><label className="text-xs font-bold block mb-1">Admin WhatsApp (91...)</label><input type="text" value={settingsForm.adminWhatsapp || ""} onChange={(e) => updateSettingField({ adminWhatsapp: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
+                    <div className="sm:col-span-2"><label className="text-xs font-bold block mb-1">Gemini API Key (Optional)</label><input type="password" value={settingsForm.geminiApiKey || ""} onChange={(e) => updateSettingField({ geminiApiKey: e.target.value })} className="w-full border border-slate-300 rounded-xl px-3.5 py-3 text-sm" /></div>
                   </div>
                 </div>
                 <button disabled={busy} className="w-full sm:w-auto bg-indigo-600 text-white px-8 py-4 rounded-2xl text-base font-bold shadow-lg">{busy ? "Saving..." : "Save All Settings"}</button>
@@ -1580,6 +1708,7 @@
             </div>
           )}
 
+          {/* MEMBER PROFILE MODAL: PT + FEES + DAY-WISE SCHEDULE + DAY-WISE WORKOUT LOGGER + COACH NOTES (ALL AUTO-SEND TO WHATSAPP) */}
           {selectedMember && (() => {
             const b = computeMemberBilling(selectedMember, db.settings);
             const monthsToDisplay = getMonthRange(b.joinYM, b.nextUnpaidYM);
@@ -1588,13 +1717,23 @@
               <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4 backdrop-blur-sm">
                 <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-6 fade-in">
                   <div className="flex justify-between items-start border-b pb-4">
-                    <div><span className="text-xs font-bold text-indigo-600">{selectedMember.id} • Joined {selectedMember.joinDate}</span><h3 className="text-2xl font-extrabold">{selectedMember.name}</h3><p className="text-sm text-slate-500">{selectedMember.phone} • {selectedMember.email}</p></div>
+                    <div>
+                      <span className="text-xs font-bold text-indigo-600">{selectedMember.id} • Joined {selectedMember.joinDate}</span>
+                      <h3 className="text-2xl font-extrabold">{selectedMember.name}</h3>
+                      <p className="text-sm text-slate-500">
+                        <i className="fab fa-whatsapp text-green-600 mr-1"></i>{selectedMember.phone} • {selectedMember.email}
+                      </p>
+                    </div>
                     <button onClick={() => setSelectedMemberId(null)} className="w-10 h-10 bg-slate-100 rounded-full"><i className="fas fa-times"></i></button>
                   </div>
+
+                  {/* PT Checkpoint */}
                   <div className="flex items-center justify-between p-4 rounded-2xl bg-purple-50 border border-purple-200 gap-3">
                     <div><p className="text-base font-bold text-purple-950">Personal Training (PT)</p><p className="text-sm text-purple-700">{selectedMember.hasPT ? `ON (+₹${db.settings.ptMonthlyFee}/mo)` : `OFF (Gym Only ₹${db.settings.monthlyFee}/mo)`}</p></div>
                     <button onClick={() => handleTogglePT(selectedMember.id, !selectedMember.hasPT)} className={`px-4 py-2.5 rounded-xl text-sm font-bold ${selectedMember.hasPT ? "bg-purple-600 text-white" : "bg-white border border-purple-400 text-purple-700"}`}>{selectedMember.hasPT ? "Cancel PT" : "Enable PT"}</button>
                   </div>
+
+                  {/* Monthly Fee Tracker */}
                   <div>
                     <h4 className="text-base font-extrabold mb-2">Monthly Fee Tracker</h4>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -1610,31 +1749,148 @@
                       })}
                     </div>
                   </div>
-                  <div className="bg-slate-50 rounded-2xl p-4 border space-y-3">
-                    <h4 className="text-base font-extrabold">Coach {coachName}'s Workout Logbook</h4>
-                    <form onSubmit={handleTrainerLogWorkout} className="flex flex-wrap gap-2">
-                      <select value={trainerMuscle} onChange={(e) => setTrainerMuscle(e.target.value)} className="bg-white border rounded-xl px-3 py-2.5 text-sm font-bold">{MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}</select>
-                      <input type="text" value={trainerLogNotes} onChange={(e) => setTrainerLogNotes(e.target.value)} placeholder="Exercises, weights, reps..." className="flex-1 bg-white border rounded-xl px-3.5 py-2.5 text-sm" />
-                      <button disabled={busy} className="bg-slate-900 text-white px-5 py-2.5 rounded-xl text-sm font-bold">Log</button>
+
+                  {/* COACH DAY-WISE WEEKLY SCHEDULE (MON–SUN) + AUTO-WHATSAPP */}
+                  <div className="bg-indigo-50/70 rounded-2xl p-4 border border-indigo-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-base font-extrabold text-indigo-950">
+                          <i className="fas fa-calendar-week text-indigo-600 mr-1.5"></i>Day-Wise Weekly Schedule (Mon–Sun)
+                        </h4>
+                        <p className="text-xs text-indigo-700">Set client's day-wise split — updates app & sends to their WhatsApp.</p>
+                      </div>
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white text-indigo-700 border border-indigo-200">
+                        {selectedMember.weeklySchedule ? "Custom Split" : "Auto-Suggest"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {ORDERED_DAYS.map(day => (
+                        <div key={day} className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-indigo-100">
+                          <span className="text-xs font-extrabold text-slate-700 w-20">{day.slice(0, 3)}</span>
+                          <select
+                            value={coachSchedDraft[day] || "Rest & Recovery"}
+                            onChange={(e) => setCoachSchedDraft({ ...coachSchedDraft, [day]: e.target.value })}
+                            className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold"
+                          >
+                            {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                          </select>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button type="button" disabled={busy} onClick={() => handleCoachSaveSchedule(true)} className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold">
+                        <i className="fab fa-whatsapp mr-1.5"></i>Save Schedule & Send to WhatsApp
+                      </button>
+                      <button type="button" disabled={busy} onClick={() => handleCoachSaveSchedule(false)} className="bg-white border border-slate-300 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold">
+                        Reset to Auto-Suggest
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* COACH DAY-WISE WORKOUT LOGGER + AUTO-WHATSAPP */}
+                  <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h4 className="text-base font-extrabold text-slate-900">
+                          <i className="fas fa-dumbbell text-emerald-600 mr-1.5"></i>Log Day-Wise Activity (App + Auto WhatsApp)
+                        </h4>
+                        <p className="text-xs text-slate-500">Logs into client's profile & sends automatically to {selectedMember.phone}.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTrainerLogNotes(WORKOUT_SPLITS[trainerMuscle].exercises.join(", "))}
+                        className="text-xs font-bold text-indigo-600 underline shrink-0"
+                      >
+                        Auto-fill
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleTrainerLogWorkout} className="space-y-2.5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="date"
+                          value={trainerLogDate}
+                          onChange={(e) => setTrainerLogDate(e.target.value)}
+                          className="bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold"
+                        />
+                        <select
+                          value={trainerMuscle}
+                          onChange={(e) => setTrainerMuscle(e.target.value)}
+                          className="bg-white border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-bold"
+                        >
+                          {MUSCLE_OPTIONS.map(m => <option key={m} value={m}>{m}</option>)}
+                        </select>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="text"
+                          value={trainerLogNotes}
+                          onChange={(e) => setTrainerLogNotes(e.target.value)}
+                          placeholder="Exercises, weights, reps (e.g. Bench 60kg 4x10)..."
+                          className="flex-1 bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm"
+                        />
+                        <button disabled={busy} className="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap">
+                          <i className="fab fa-whatsapp mr-1.5"></i>{busy ? "Logging..." : "Log & Send WA"}
+                        </button>
+                      </div>
                     </form>
-                    <div className="space-y-2 max-h-40 overflow-y-auto">
-                      {memberLogs.slice(0, 6).map(l => (
-                        <div key={l.logId} className="bg-white p-3 rounded-xl border text-sm flex justify-between gap-2">
-                          <div><span className="font-bold text-indigo-700">{l.muscleGroup}:</span> {l.notes} <span className="text-xs text-slate-400">({l.loggedBy})</span></div>
-                          <span className="text-xs text-slate-400 shrink-0">{l.date}</span>
+
+                    <div className="space-y-2 max-h-44 overflow-y-auto">
+                      {memberLogs.length === 0 ? (
+                        <p className="text-xs text-slate-400">No activities logged for {selectedMember.name} yet.</p>
+                      ) : memberLogs.slice(0, 8).map(l => (
+                        <div key={l.logId} className="bg-white p-3 rounded-xl border text-sm flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-bold text-indigo-700">{l.muscleGroup}:</span> {l.notes}
+                            <div className="text-xs text-slate-400 mt-0.5">{l.date} • {l.loggedBy}</div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openManualWhatsApp(
+                              selectedMember.phone,
+                              `🏋️ *${db.settings.gymName} — Workout (${l.date})*\n\nHi ${selectedMember.name},\n• *Activity:* ${l.muscleGroup}\n• *Details:* ${l.notes}\n• *Logged by:* ${l.loggedBy}`
+                            )}
+                            className="px-2.5 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-bold shrink-0"
+                            title="Send on WhatsApp"
+                          >
+                            <i className="fab fa-whatsapp"></i>
+                          </button>
                         </div>
                       ))}
                     </div>
                   </div>
+
+                  {/* COACH NOTES / POSTS + AUTO-WHATSAPP */}
                   <div>
-                    <h4 className="text-base font-extrabold mb-2">Notes from Coach {coachName}</h4>
+                    <h4 className="text-base font-extrabold mb-1">
+                      <i className="fas fa-comment-dots text-indigo-600 mr-1.5"></i>Post Note to {selectedMember.name} (App + Auto WhatsApp)
+                    </h4>
+                    <p className="text-xs text-slate-500 mb-2">Posts to client's Home screen & sends automatically to {selectedMember.phone}.</p>
                     <form onSubmit={handleAddCoachNote} className="flex gap-2 mb-3">
-                      <input type="text" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Write instructions for client..." className="flex-1 border rounded-xl px-4 py-3 text-sm" />
-                      <button disabled={busy} className="bg-indigo-600 text-white px-5 py-3 rounded-xl text-sm font-bold">Post</button>
+                      <input type="text" value={noteInput} onChange={(e) => setNoteInput(e.target.value)} placeholder="Write diet, posture, or workout instructions..." className="flex-1 border border-slate-300 rounded-xl px-4 py-3 text-sm" />
+                      <button disabled={busy} className="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3 rounded-xl text-sm font-bold whitespace-nowrap">
+                        <i className="fab fa-whatsapp mr-1.5"></i>Post & WA
+                      </button>
                     </form>
-                    <div className="space-y-2 max-h-36 overflow-y-auto">
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
                       {(selectedMember.coachNotes || []).map(n => (
-                        <div key={n.id} className="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-sm"><p>{n.text}</p><p className="text-xs text-indigo-500 mt-1">{n.author} • {n.date}</p></div>
+                        <div key={n.id} className="p-3 bg-indigo-50 border border-indigo-100 rounded-xl text-sm flex items-start justify-between gap-2">
+                          <div>
+                            <p>{n.text}</p>
+                            <p className="text-xs text-indigo-500 mt-1">{n.author} • {n.date}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openManualWhatsApp(
+                              selectedMember.phone,
+                              `📋 *${db.settings.gymName} — Update from ${n.author}*\n\nHi ${selectedMember.name},\n${n.text}`
+                            )}
+                            className="px-2.5 py-1.5 bg-green-100 text-green-700 rounded-lg text-xs font-bold shrink-0"
+                            title="Send on WhatsApp"
+                          >
+                            <i className="fab fa-whatsapp"></i>
+                          </button>
+                        </div>
                       ))}
                     </div>
                   </div>
@@ -1665,7 +1921,7 @@
 
       const notify = (msg, type = "info") => {
         setToast({ msg, type });
-        setTimeout(() => setToast(null), 4200);
+        setTimeout(() => setToast(null), 4500);
       };
 
       const handleSetScriptUrl = (url) => {
@@ -1728,6 +1984,7 @@
           }
         }
 
+        // Local Fallback Engine
         const nextDb = JSON.parse(JSON.stringify(db));
         const coachLabel = "Coach " + (nextDb.settings.coachName || "Saifullah");
 
@@ -1806,19 +2063,22 @@
         if (action === "addCoachNote") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
           if (m) { m.coachNotes = m.coachNotes || []; m.coachNotes.unshift({ id: "N-" + Date.now(), text: payload.text, author: payload.author || coachLabel, date: new Date().toLocaleDateString("en-IN") }); }
-          return { ok: true, data: nextDb };
+          return { ok: true, waSent: false, waReason: "Local Mode", data: nextDb };
         }
         if (action === "logWorkout") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
-          if (m) { m.lastWorkoutMuscle = payload.muscleGroup; m.lastWorkoutDate = todayISO(); }
+          const dateVal = payload.date || todayISO();
+          if (m && (!m.lastWorkoutDate || dateVal >= m.lastWorkoutDate)) {
+            m.lastWorkoutMuscle = payload.muscleGroup; m.lastWorkoutDate = dateVal;
+          }
           nextDb.workoutLogs = nextDb.workoutLogs || [];
-          nextDb.workoutLogs.unshift({ logId: "LOG-" + Date.now(), memberId: payload.memberId, date: todayISO(), muscleGroup: payload.muscleGroup, notes: payload.notes || "", loggedBy: payload.loggedBy || "Client" });
-          return { ok: true, data: nextDb };
+          nextDb.workoutLogs.unshift({ logId: "LOG-" + Date.now(), memberId: payload.memberId, date: dateVal, muscleGroup: payload.muscleGroup, notes: payload.notes || "", loggedBy: payload.loggedBy || "Client" });
+          return { ok: true, waSent: false, waReason: "Local Mode", data: nextDb };
         }
         if (action === "saveWeeklySchedule") {
           const m = nextDb.members.find(x => x.id === payload.memberId);
           if (m) m.weeklySchedule = payload.schedule;
-          return { ok: true, data: nextDb };
+          return { ok: true, waSent: false, waReason: "Local Mode", data: nextDb };
         }
         if (action === "toggleClassBooking") {
           const c = nextDb.classes.find(x => x.id === payload.classId);
